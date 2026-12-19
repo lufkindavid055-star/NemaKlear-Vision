@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NemaKlear-Vision | NKU-China 2026 上游手机读色—质控—误差传递桥接系统</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111a2e;
+    --panel-2: #17233b;
+    --border: #253452;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --teal: #14b8a6;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --green: #10b981;
+    --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at top right, #122340 0%, var(--bg) 55%);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    padding: 16px 26px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: rgba(11, 17, 32, 0.9);
+    backdrop-filter: blur(8px);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .brand h1 { margin: 0; font-size: 1.22rem; letter-spacing: 0.2px; }
+  .brand span { color: var(--teal); }
+  .brand p { margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    font-size: 0.74rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(20, 184, 166, 0.45);
+    background: rgba(20, 184, 166, 0.12);
+    color: #5eead4;
+  }
+  .pill.proto { border-color: rgba(59, 130, 246, 0.45); background: rgba(59, 130, 246, 0.12); color: #93c5fd; }
+  main {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 18px 22px 40px;
+    display: grid;
+    grid-template-columns: 350px 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 0.92rem;
+    letter-spacing: 0.4px;
+    color: #cbd5e1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .dropzone {
+    border: 2px dashed #334a73;
+    border-radius: 12px;
+    padding: 16px 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: rgba(23, 35, 59, 0.5);
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--teal); background: rgba(20, 184, 166, 0.08); }
+  .dropzone p { margin: 4px 0 0; font-size: 0.79rem; color: var(--muted); }
+  .dropzone strong { color: #f8fafc; font-size: 0.9rem; }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 10px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+  }
+  button:hover { border-color: var(--teal); background: #1d2d4a; }
+  button.active { border-color: var(--teal); background: rgba(20, 184, 166, 0.18); color: #99f6e4; }
+  .btn-sub { display: block; font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+  .control-group { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .control-label { display: flex; justify-content: space-between; font-size: 0.81rem; margin-bottom: 6px; color: #cbd5e1; }
+  .toggle-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .toggle-btn { text-align: center; font-weight: 600; padding: 8px; }
+  .qc-box { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .qc-chip {
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    border: 1px solid;
+    text-align: center;
+  }
+  .qc-ok { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+  .qc-warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.55); color: #fcd34d; }
+  .qc-fail { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.6); color: #fca5a5; }
+  .right-col { display: flex; flex-direction: column; gap: 16px; }
+  .decision-banner {
+    border-radius: 12px;
+    padding: 15px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    border: 1px solid;
+  }
+  .tier-low { background: rgba(16, 185, 129, 0.13); border-color: rgba(16, 185, 129, 0.5); }
+  .tier-middle { background: rgba(245, 158, 11, 0.13); border-color: rgba(245, 158, 11, 0.55); }
+  .tier-high { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.55); }
+  .tier-blocked { background: rgba(239, 68, 68, 0.22); border-color: rgba(239, 68, 68, 0.85); }
+  .tier-title { font-size: 1.06rem; font-weight: 700; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; }
+  @media (max-width: 780px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } }
+  .kpi { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; }
+  .kpi .k-label { font-size: 0.72rem; color: var(--muted); }
+  .kpi .k-val { font-size: 1.18rem; font-weight: 700; margin-top: 3px; color: #f8fafc; }
+  .kpi .k-sub { font-size: 0.7rem; color: var(--teal); margin-top: 2px; }
+  .visual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .visual-grid { grid-template-columns: 1fr; } }
+  canvas.img-view { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); background: #070c17; display: block; }
+  .img-caption { font-size: 0.75rem; color: var(--muted); margin-top: 5px; display: flex; justify-content: space-between; }
+  .plot-wrap { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 820px) { .plot-wrap { grid-template-columns: 1fr; } }
+  canvas.plot-canvas { width: 100%; height: 245px; background: #091020; border: 1px solid var(--border); border-radius: 10px; display: block; }
+  .swatch-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  .swatch-table th, .swatch-table td { padding: 6px 7px; border-bottom: 1px solid var(--border); text-align: left; }
+  .swatch-table th { color: var(--muted); font-weight: 600; }
+  .swatch { display: inline-block; width: 15px; height: 15px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.25); vertical-align: middle; margin-right: 5px; }
+  pre.cli-box {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #070c17;
+    border: 1px solid var(--border);
+    font-size: 0.72rem;
+    color: #93c5fd;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>NemaKlear-<span>Vision</span> · NKU-China 2026 上游读色质控与 EIV 桥接系统</h1>
+    <p>无缝接入 2026 原版 <code>calibration.json</code> (β=[3.60, -6196.8, 57028.8]) + <code>eco.json</code> (西班牙设施番茄 10/80 阈值) + <code>bridge.py</code> 自动质控钩子</p>
+  </div>
+  <div class="pill-row">
+    <a href="./mobile.html" class="pill" style="text-decoration:none;">📱 手机端 PWA</a>
+    <a href="./assets/nemaklear_card_printable.pdf" class="pill proto" style="text-decoration:none;" target="_blank">🖨️ 下载校准卡 PDF</a>
+    <span class="pill">100% 本地离线可运行</span>
+  </div>
+</header>
+
+<main>
+  <!-- Sidebar -->
+  <section class="card">
+    <h2>1. 输入试纸条照片（或选用 2026 真实样本）</h2>
+    <div id="dropzone" class="dropzone">
+      <strong>点击或拖拽上传检测卡照片</strong>
+      <p>支持 <code>outputs/demo_samples/nku26_*.png</code> 或手机实拍卡片</p>
+      <input type="file" id="fileInput" accept="image/*" style="display:none" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-label"><span>2026 <code>endpoints.csv</code> 真实样本 + 田间光照模拟</span></div>
+      <div class="btn-grid">
+        <button class="preset-btn" data-preset="T0_B80">
+          T0-B80 (低危)
+          <span class="btn-sub">阴影 0.52× · 真值 Mi=0, Ce=80</span>
+        </button>
+        <button class="preset-btn active" data-preset="T40_B80">
+          T40-B80 (中危)
+          <span class="btn-sub">冷光 8500K · 真值 Mi=40, Ce=80</span>
+        </button>
+        <button class="preset-btn" data-preset="T120_B80">
+          T120-B80 (高危)
+          <span class="btn-sub">暖光 3000K · 真值 Mi=120, Ce=80</span>
+        </button>
+        <button class="preset-btn" data-preset="T120_B200_SAT">
+          闪光过曝 (触发QC)
+          <span class="btn-sub">闪光灯眩光 · 自动触发 --saturated</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label"><span>色彩校准（Gap #1：分通道抗过曝 CCM + Lab）</span></div>
+      <div class="toggle-row">
+        <button id="calOff" class="toggle-btn">关闭 (原始偏色)</button>
+        <button id="calOn" class="toggle-btn active">开启 (CCM+Lab)</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-label"><span>自动上游质控状态（补齐 <code>bridge.py</code> L66–67）</span></div>
+      <div class="qc-box">
+        <div id="qcPatch" class="qc-chip qc-ok">QC_PASS (ΔE=--)</div>
+        <div id="qcSat" class="qc-chip qc-ok">NOT SATURATED</div>
+        <div id="qcHull" class="qc-chip qc-ok">IN CONVEX HULL</div>
+        <div id="qcGrade" class="qc-chip qc-ok">GRADE CERTAIN</div>
+      </div>
+      <pre id="cliSnippet" class="cli-box"></pre>
+    </div>
+  </section>
+
+  <!-- Dashboard -->
+  <section class="right-col">
+    <div id="decisionBanner" class="decision-banner tier-middle">
+      <div>
+        <div id="tierTitle" class="tier-title">正在运行桥接计算...</div>
+        <div id="tierDesc" style="font-size:0.83rem; color:#cbd5e1; margin-top:3px;"></div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:0.74rem; color:var(--muted);">西班牙设施番茄推荐方案成本</div>
+        <div id="ecoCost" style="font-size:1.45rem; font-weight:800;">-- EUR/ha</div>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi">
+        <div class="k-label">南方根结线虫估计 (Mi)</div>
+        <div id="kpiMi" class="k-val">--</div>
+        <div id="kpiUnit" class="k-sub">单位: J2 / 100 cm³ soil</div>
+      </div>
+      <div class="kpi">
+        <div class="k-label">2026 原版 Fixed-x 95% 区间</div>
+        <div id="kpiCi26" class="k-val">--</div>
+        <div id="kpiGr26" class="k-sub">忽略拍照与空白误差</div>
+      </div>
+      <div class="kpi">
+        <div class="k-label">升级 EIV 总误差 95% 区间</div>
+        <div id="kpiCiEiv" class="k-val">--</div>
+        <div id="kpiVarShare" class="k-sub">上游拍照误差占比: --%</div>
+      </div>
+      <div class="kpi">
+        <div class="k-label">桥接等效 A480 (x3 / x18)</div>
+        <div id="kpiA480" class="k-val">--</div>
+        <div id="kpiDb" class="k-sub">校准 Δb*: --</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. 视觉几何矫正与线性 RGB 分通道 CCM 色彩还原</h2>
+      <div class="visual-grid">
+        <div>
+          <canvas id="rawCanvas" class="img-view" width="600" height="400"></canvas>
+          <div class="img-caption">
+            <span>原始田间照片 + 四角定位点自动检测</span>
+            <span id="rawMeta">--</span>
+          </div>
+        </div>
+        <div>
+          <canvas id="calCanvas" class="img-view" width="600" height="400"></canvas>
+          <div class="img-caption">
+            <span>单应性拉正 + 6 色块分通道抗过曝 CCM 还原</span>
+            <span id="calMeta" style="color:var(--teal);">--</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. 误差传播对比（2026 Fixed-x OLS vs 升级 EIV）与色块核验</h2>
+      <div class="plot-wrap">
+        <div>
+          <canvas id="ciCanvas" class="plot-canvas" width="620" height="250"></canvas>
+          <div class="img-caption">
+            <span>对比：2026 固定 x 区间（灰）vs 升级 EIV 总误差区间（青），竖线为 eco.json 10 & 80 阈值</span>
+            <span id="ecoNet" style="color:#5eead4;">相对统一施药净收益: --</span>
+          </div>
+        </div>
+        <div>
+          <table class="swatch-table">
+            <thead>
+              <tr><th>通道 (2026定义)</th><th>校准前 RGB</th><th>校准后 RGB</th><th>Δb* / A480</th></tr>
+            </thead>
+            <tbody id="swatchBody"></tbody>
+          </table>
+          <p style="font-size:0.74rem; color:var(--muted); margin-top:9px;">
+            注：直接加载 NKU-China 2026 冻结参数（<code>β0=3.603, β3=-6196.77, β18=57028.76, df=6, s²=80.73</code>）与 7 边凸包约束，确保与原 <code>bridge.py</code> 100% 兼容。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ===================== Exact Frozen NKU-China 2026 Parameters (from nku26-wiki) =====================
+const CAL_2026 = {
+  protocol_id: "SIM_V4_MI1TO10_CE10TO1_Q1_8H_A480",
+  beta: [3.602712159286246, -6196.765980748936, 57028.764270023144],
+  cov: [
+    [29.276640626244603, 514.5551886459958, -9774.17643600258],
+    [514.5551886459958, 175855.8942379809, -1339093.3606314466],
+    [-9774.17643600258, -1339093.3606314466, 12020789.735139275],
+  ],
+  residual_variance: 80.72998356648206,
+  t_crit_df6: 2.4469118487916806,
+  range: [0.0, 120.0],
+  hull: [
+    [0.09930972301420503, -0.9950565707108524, -2.1508343647873675e-20],
+    [0.6193309391960723, -0.7851300451227881, -0.02341026680298247],
+    [0.11698662632821737, -0.9931334901514208, -0.00030948701321217143],
+    [-0.9399362295790983, 0.3413500905589874, 5.292628301086653e-21],
+    [-0.8518602188558153, 0.523769192995276, -0.0001020157200990044],
+    [-0.09614185369320202, 0.9953676426167544, -0.0023580262229363942],
+    [-0.10592051796054283, 0.9943745993713689, -0.0021478790773083374],
+  ],
+};
+
+const ECO_2026 = {
+  T: 6.0, m: 0.34, z: 0.95,
+  gross_rev: 113500.0 * 0.690044053,
+  test_cost: 5.0,
+  mid_th: 10.0, high_th: 80.0,
+  uniform: { cost: 220.0, avoid: 0.586805 },
+  tiers: {
+    "低": { key: "low", name: "不进行专项防治", cost: 0.0, avoid: 0.0 },
+    "中": { key: "middle", name: "40% 氟吡菌酰胺制剂 (0.375 L/ha)", cost: 220.0, avoid: 0.586805 },
+    "高": { key: "high", name: "鸡粪生物太阳能消毒 (20,000 kg/ha)", cost: 2700.0, avoid: 0.691234 },
+  },
+};
+
+const GAIN = { Channel_3: 14.0, Channel_18: 85.0 };
+
+// Exact rows from NKU-China 2026 endpoints.csv
+const PRESETS = {
+  T0_B80:       { label: "SIM-V4-T0-B80",   mi: 0,   ce: 80,  x3: 0.0173199, x18: 0.0017286, gain: [0.88, 0.94, 1.06], exp: 0.52, off: 0.008, tilt: [[14,-12],[-24,16],[-18,-14],[22,18]] },
+  T40_B80:      { label: "SIM-V4-T40-B80",  mi: 40,  ce: 80,  x3: 0.0185731, x18: 0.0026717, gain: [0.76, 0.95, 1.30], exp: 0.92, off: 0.010, tilt: [[-18,24],[24,12],[16,-24],[-22,-10]] },
+  T120_B80:     { label: "SIM-V4-T120-B80", mi: 120, ce: 80,  x3: 0.0210434, x18: 0.0044016, gain: [1.28, 0.96, 0.58], exp: 0.96, off: 0.015, tilt: [[26,18],[-18,28],[-10,-20],[20,-14]] },
+  T120_B200_SAT:{ label: "SIM-V4-T120-B200",mi: 120, ce: 200, x3: 0.0464957, x18: 0.0068600, gain: [1.06, 1.04, 0.96], exp: 1.24, off: 0.065, tilt: [[-12,14],[16,-16],[22,14],[-14,-18]] },
+};
+
+// ===================== Card Geometry & Color Math =====================
+const CARD_W = 1200, CARD_H = 800;
+const FIDUCIALS = { TL: [90, 90], TR: [1110, 90], BR: [1110, 710], BL: [90, 710] };
+const REF_PATCHES = [
+  ["White",      185, 190, 305, 270, [242, 242, 240]],
+  ["MidGray",    185, 290, 305, 370, [132, 132, 130]],
+  ["Black",      185, 390, 305, 470, [32,  32,  34]],
+  ["YellowLow",  185, 490, 305, 570, [242, 232, 168]],
+  ["YellowMid",  185, 590, 305, 670, [238, 206, 78]],
+  ["YellowHigh", 330, 590, 450, 670, [226, 174, 24]],
+];
+const STRIP_ROIS = [
+  ["Channel_3",  "Ch-3 (ascr#3 / Ce)", 520, 220, 980, 315],
+  ["Channel_18", "Ch-18 (ascr#18 / Mi)", 520, 375, 980, 470],
+  ["Blank",      "Blank 土壤空白对照",  520, 530, 980, 625],
+];
+
+const srgbToLin = c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const linToSrgb = c => { const x = Math.max(0, Math.min(1, c)); return x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(Math.max(x, 1e-12), 1 / 2.4) - 0.055; };
+function linRgbToLab(r, g, b) {
+  const x = (0.4124564*r + 0.3575761*g + 0.1804375*b) / 0.95047;
+  const y = (0.2126729*r + 0.7151522*g + 0.0721750*b) / 1.00000;
+  const z = (0.0193339*r + 0.1191920*g + 0.9503041*b) / 1.08883;
+  const f = t => (t > 216/24389 ? Math.cbrt(Math.max(t, 1e-12)) : ((24389/27)*t + 16)/116);
+  const fx = f(x), fy = f(y), fz = f(z);
+  return [116*fy - 16, 500*(fx - fy), 200*(fy - fz)];
+}
+const rgb255ToLab = rgb => linRgbToLab(srgbToLin(rgb[0]/255), srgbToLin(rgb[1]/255), srgbToLin(rgb[2]/255));
+function betaxanthinLevelToSrgb(level) {
+  const lv = Math.max(0, Math.min(1, level));
+  const base = [0.88, 0.87, 0.84], k = [0.08, 0.42, 3.85];
+  return [0,1,2].map(i => Math.round(linToSrgb(base[i] * Math.exp(-k[i] * lv)) * 255));
+}
+
+// Monotonic Beer-Lambert lookup for delta_b* <-> effective A480
+const BLANK_B0 = rgb255ToLab(betaxanthinLevelToSrgb(0))[2];
+function deltaBToA480AndJac(db, ch) {
+  const gain = GAIN[ch];
+  const invLevel = target => {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 18; i++) {
+      const mid = 0.5 * (lo + hi);
+      const val = rgb255ToLab(betaxanthinLevelToSrgb(mid))[2] - BLANK_B0;
+      if (val < target) lo = mid; else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+  };
+  const dbc = Math.max(0, Math.min(75, db));
+  const lv = invLevel(dbc);
+  const jac = Math.max((invLevel(Math.min(75, dbc + 0.5)) - invLevel(Math.max(0, dbc - 0.5))) / 1.0, 1e-4) / gain;
+  return [lv / gain, jac];
+}
+
+// ===================== Linear Algebra & CV Pipeline =====================
+function solveLinear(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let col = 0; col < n; col++) {
+    let piv = col;
+    for (let r = col + 1; r < n; r++) if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+    [M[col], M[piv]] = [M[piv], M[col]];
+    const d = M[col][col] || 1e-12;
+    for (let j = col; j <= n; j++) M[col][j] /= d;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const f = M[r][col];
+      for (let j = col; j <= n; j++) M[r][j] -= f * M[col][j];
+    }
+  }
+  return M.map(r => r[n]);
+}
+
+function computeHomography(srcPts, dstPts) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = srcPts[i], [u, v] = dstPts[i];
+    A.push([x, y, 1, 0, 0, 0, -u*x, -u*y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v*x, -v*y]); b.push(v);
+  }
+  const h = solveLinear(A, b);
+  return [[h[0], h[1], h[2]], [h[3], h[4], h[5]], [h[6], h[7], 1]];
+}
+
+function detectFiducials(imgData) {
+  const { width: W, height: H, data } = imgData;
+  const gray = new Float32Array(W * H);
+  for (let i = 0, p = 0; i < gray.length; i++, p += 4) gray[i] = 0.299*data[p] + 0.587*data[p+1] + 0.114*data[p+2];
+  const quads = {
+    TL: [0, Math.floor(W*0.36), 0, Math.floor(H*0.42)],
+    TR: [Math.floor(W*0.64), W, 0, Math.floor(H*0.42)],
+    BR: [Math.floor(W*0.64), W, Math.floor(H*0.58), H],
+    BL: [0, Math.floor(W*0.36), Math.floor(H*0.58), H],
+  };
+  const mx = Math.max(4, Math.floor(W*0.015)), my = Math.max(4, Math.floor(H*0.015)), out = {};
+  for (const [k, [x0, x1, y0, y1]] of Object.entries(quads)) {
+    const vals = [];
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) vals.push(gray[y*W + x]);
+    vals.sort((a,b) => a-b);
+    const lo = vals[Math.floor(vals.length*0.02)] || 0, hi = vals[Math.floor(vals.length*0.95)] || 255;
+    const thr = lo + 0.30 * Math.max(hi - lo, 15);
+    const pts = [];
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+      if (gray[y*W + x] < thr && x > mx && x < W-mx && y > my && y < H-my) pts.push([x, y]);
+    }
+    if (pts.length < 15) { out[k] = [FIDUCIALS[k][0]*W/CARD_W, FIDUCIALS[k][1]*H/CARD_H]; continue; }
+    const xs = pts.map(p=>p[0]).sort((a,b)=>a-b), ys = pts.map(p=>p[1]).sort((a,b)=>a-b);
+    let cx = xs[Math.floor(xs.length/2)], cy = ys[Math.floor(ys.length/2)], rad = Math.max(20, 0.065*Math.max(W,H));
+    for (let it = 0; it < 3; it++) {
+      let sx = 0, sy = 0, cnt = 0, r2 = rad*rad;
+      for (const [px, py] of pts) if ((px-cx)**2 + (py-cy)**2 < r2) { sx += px; sy += py; cnt++; }
+      if (cnt < 10) break;
+      cx = sx/cnt; cy = sy/cnt; rad *= 0.85;
+    }
+    out[k] = [cx, cy];
+  }
+  return out;
+}
+
+function deskew(srcImg, corners) {
+  const keys = ["TL", "TR", "BR", "BL"];
+  const H = computeHomography(keys.map(k => FIDUCIALS[k]), keys.map(k => corners[k]));
+  const out = new ImageData(CARD_W, CARD_H), { width: sw, height: sh, data: sd } = srcImg, od = out.data;
+  for (let y = 0; y < CARD_H; y++) {
+    for (let x = 0; x < CARD_W; x++) {
+      const den = H[2][0]*x + H[2][1]*y + H[2][2];
+      const sx = (H[0][0]*x + H[0][1]*y + H[0][2]) / den;
+      const sy = (H[1][0]*x + H[1][1]*y + H[1][2]) / den;
+      const ix = Math.floor(sx), iy = Math.floor(sy), idx = (y*CARD_W + x)*4;
+      if (ix >= 0 && ix < sw - 1 && iy >= 0 && iy < sh - 1) {
+        const fx = sx - ix, fy = sy - iy, p00 = (iy*sw + ix)*4, p10 = p00 + 4, p01 = p00 + sw*4, p11 = p01 + 4;
+        for (let c = 0; c < 3; c++) {
+          const top = sd[p00+c]*(1-fx) + sd[p10+c]*fx, bot = sd[p01+c]*(1-fx) + sd[p11+c]*fx;
+          od[idx+c] = Math.round(top*(1-fy) + bot*fy);
+        }
+      } else { od[idx]=od[idx+1]=od[idx+2]=200; }
+      od[idx+3] = 255;
+    }
+  }
+  return out;
+}
+
+function sampleRoi(imgData, x1, y1, x2, y2, inset = 0.24) {
+  const dx = Math.floor((x2-x1)*inset), dy = Math.floor((y2-y1)*inset), { width: W, data } = imgData;
+  const rA=[], gA=[], bA=[];
+  for (let y = y1+dy; y < y2-dy; y += 2) for (let x = x1+dx; x < x2-dx; x += 2) {
+    const p = (y*W + x)*4; rA.push(data[p]); gA.push(data[p+1]); bA.push(data[p+2]);
+  }
+  const tm = a => { a.sort((u,v)=>u-v); const l=Math.floor(a.length*0.1), h=Math.max(l+1, Math.floor(a.length*0.9)); let s=0; for(let i=l;i<h;i++)s+=a[i]; return s/(h-l); };
+  return [tm(rA), tm(gA), tm(bA)];
+}
+
+function fitPerChannelCCM(deskewed) {
+  const obsRgb = [], X = [], Y = [];
+  for (const [, x1, y1, x2, y2, rgbTrue] of REF_PATCHES) {
+    const obs = sampleRoi(deskewed, x1, y1, x2, y2, 0.25);
+    obsRgb.push(obs);
+    X.push([srgbToLin(obs[0]/255), srgbToLin(obs[1]/255), srgbToLin(obs[2]/255)]);
+    Y.push([srgbToLin(rgbTrue[0]/255), srgbToLin(rgbTrue[1]/255), srgbToLin(rgbTrue[2]/255)]);
+  }
+  const lam = 1e-4, M = [[0,0,0],[0,0,0],[0,0,0],[0,0,0]];
+  for (let c = 0; c < 3; c++) {
+    const ok = obsRgb.map(r => r[c] < 249 && r[c] > 3);
+    const nOk = ok.filter(Boolean).length;
+    const w = ok.map(v => (nOk >= 2 ? (v ? 1.0 : 0.01) : 1.0));
+    let sxx = lam, sx = 0, sw = lam, sxy = lam, sy = 0;
+    for (let n = 0; n < X.length; n++) { sxx += w[n]*X[n][c]*X[n][c]; sx += w[n]*X[n][c]; sw += w[n]; sxy += w[n]*X[n][c]*Y[n][c]; sy += w[n]*Y[n][c]; }
+    const [a, b] = solveLinear([[sxx, sx], [sx, sw]], [sxy, sy]);
+    M[c][c] = a; M[3][c] = b;
+  }
+  let sumDe = 0, cnt = 0;
+  for (let n = 0; n < X.length; n++) {
+    if (!obsRgb[n].every(v => v < 249 && v > 3)) continue;
+    const pr = [0,1,2].map(c => Math.max(0, Math.min(1, X[n][c]*M[c][c] + M[3][c])));
+    const l1 = linRgbToLab(pr[0], pr[1], pr[2]), l2 = linRgbToLab(Y[n][0], Y[n][1], Y[n][2]);
+    sumDe += Math.hypot(l1[0]-l2[0], l1[1]-l2[1], l1[2]-l2[2]); cnt++;
+  }
+  return { M, meanDe: cnt > 0 ? sumDe / cnt : 1.0 };
+}
+
+function applyCCM(deskewed, M) {
+  const out = new ImageData(CARD_W, CARD_H), sd = deskewed.data, od = out.data;
+  for (let i = 0; i < sd.length; i += 4) {
+    od[i]   = Math.round(linToSrgb(srgbToLin(sd[i]/255)*M[0][0] + M[3][0]) * 255);
+    od[i+1] = Math.round(linToSrgb(srgbToLin(sd[i+1]/255)*M[1][1] + M[3][1]) * 255);
+    od[i+2] = Math.round(linToSrgb(srgbToLin(sd[i+2]/255)*M[2][2] + M[3][2]) * 255);
+    od[i+3] = 255;
+  }
+  return out;
+}
+
+// ===================== Exact 2026 Model + EIV Engine =====================
+function evalEco(d) {
+  const dp = Math.max(0, d);
+  const band = dp < ECO_2026.mid_th ? "低" : (dp < ECO_2026.high_th ? "中" : "高");
+  const tier = ECO_2026.tiers[band];
+  const relY = dp <= ECO_2026.T ? 1.0 : ECO_2026.m + (1 - ECO_2026.m) * Math.pow(ECO_2026.z, dp - ECO_2026.T);
+  const loss = ECO_2026.gross_rev * (1 - relY);
+  const guided = loss * (1 - tier.avoid) + tier.cost + ECO_2026.test_cost;
+  const uniform = loss * (1 - ECO_2026.uniform.avoid) + ECO_2026.uniform.cost;
+  return { band, ...tier, netBenefit: uniform - guided };
+}
+
+function runBridge2026(x3, x18, sx3, sx18, saturated, qcPass) {
+  const b = CAL_2026.beta, C = CAL_2026.cov, a = [1, x3, x18];
+  const pt = b[0] + b[1]*x3 + b[2]*x18;
+  // a^T C a
+  let aCa = 0;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) aCa += a[i] * C[i][j] * a[j];
+  const varOls = CAL_2026.residual_variance + aCa;
+  const r26 = CAL_2026.t_crit_df6 * Math.sqrt(Math.max(varOls, 0));
+
+  // EIV upstream camera + shared blank correlation rho = 0.35
+  const rho = 0.35;
+  const varUp = b[1]*b[1]*sx3*sx3 + b[2]*b[2]*sx18*sx18 + 2*rho*b[1]*b[2]*sx3*sx18;
+  const varTot = varOls + Math.max(varUp, 0);
+  const rEiv = CAL_2026.t_crit_df6 * Math.sqrt(Math.max(varTot, 0));
+
+  const inHull = !CAL_2026.hull.some(h => h[0]*x3 + h[1]*x18 + h[2] > 1e-9);
+  const gradesOf = (lo, hi) => {
+    const lp = Math.max(0, lo), hp = Math.max(lp, hi);
+    const pts = [lp, hp, Math.max(0, pt)];
+    if (lp <= 10 && 10 <= hp) pts.push(10);
+    if (lp <= 80 && 80 <= hp) pts.push(80);
+    const set = new Set(pts.map(v => evalEco(v).band));
+    return ["低", "中", "高"].filter(g => set.has(g));
+  };
+  const g26 = gradesOf(pt - r26, pt + r26);
+  const gEiv = gradesOf(pt - rEiv, pt + rEiv);
+  return {
+    pt, ci26: [pt - r26, pt + r26], ciEiv: [pt - rEiv, pt + rEiv],
+    upShare: (Math.max(varUp, 0) / Math.max(varTot, 1e-9)) * 100,
+    inHull, saturated, qcPass, g26, gEiv,
+    gradeUncertain: gEiv.length > 1,
+    eco: evalEco(pt),
+  };
+}
+
+// ===================== Preset Card Renderer =====================
+function renderPreset(key) {
+  const cfg = PRESETS[key];
+  const cols = {
+    Channel_3: betaxanthinLevelToSrgb(Math.min(1, cfg.x3 * GAIN.Channel_3)),
+    Channel_18: betaxanthinLevelToSrgb(Math.min(1, cfg.x18 * GAIN.Channel_18)),
+    Blank: betaxanthinLevelToSrgb(0),
+  };
+  const off = document.createElement("canvas"); off.width = CARD_W; off.height = CARD_H;
+  const ctx = off.getContext("2d");
+  ctx.fillStyle = "#f7f8fa"; ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.strokeStyle = "#cdd4de"; ctx.lineWidth = 3; ctx.strokeRect(18, 18, CARD_W - 36, CARD_H - 36);
+  for (const [cx, cy] of Object.values(FIDUCIALS)) {
+    ctx.fillStyle = "#0f0f12"; ctx.fillRect(cx - 44, cy - 44, 88, 88);
+    ctx.fillStyle = "#f8f8f8"; ctx.fillRect(cx - 30, cy - 30, 60, 60);
+    ctx.fillStyle = "#0f0f12"; ctx.fillRect(cx - 17, cy - 17, 34, 34);
+  }
+  ctx.fillStyle = "#14223a"; ctx.font = "bold 32px sans-serif";
+  ctx.fillText("NemaKlear-Vision | NKU-China 2026 Upstream Card", 185, 90);
+  ctx.fillStyle = "#5c687a"; ctx.font = "19px sans-serif";
+  ctx.fillText(`Sample: ${cfg.label} (Mi=${cfg.mi}, Ce=${cfg.ce}) • SIM_V4_MI1TO10_CE10TO1_Q1_8H_A480`, 185, 124);
+  for (const [, x1, y1, x2, y2, rgb] of REF_PATCHES) {
+    ctx.fillStyle = `rgb(${rgb.join(",")})`; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+    ctx.strokeStyle = "#78808c"; ctx.lineWidth = 2; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+  }
+  for (const [k, lbl, x1, y1, x2, y2] of STRIP_ROIS) {
+    ctx.fillStyle = "#243044"; ctx.font = "bold 18px sans-serif"; ctx.fillText(lbl, x1, y1 - 8);
+    ctx.fillStyle = `rgb(${cols[k].join(",")})`; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+    ctx.strokeStyle = "#465264"; ctx.lineWidth = 3; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+  }
+  const bd = ctx.getImageData(0, 0, CARD_W, CARD_H).data;
+  for (let i = 0; i < bd.length; i += 4) for (let c = 0; c < 3; c++) {
+    bd[i+c] = Math.round(linToSrgb(srgbToLin(bd[i+c]/255) * cfg.gain[c] * cfg.exp + cfg.off) * 255);
+  }
+  const pad = 60, ow = CARD_W + 2*pad, oh = CARD_H + 2*pad;
+  const Hinv = computeHomography([
+    [pad + cfg.tilt[0][0], pad + cfg.tilt[0][1]],
+    [pad + CARD_W + cfg.tilt[1][0], pad + cfg.tilt[1][1]],
+    [pad + CARD_W + cfg.tilt[2][0], pad + CARD_H + cfg.tilt[2][1]],
+    [pad + cfg.tilt[3][0], pad + CARD_H + cfg.tilt[3][1]],
+  ], [[0,0],[CARD_W,0],[CARD_W,CARD_H],[0,CARD_H]]);
+  const out = new ImageData(ow, oh), od = out.data;
+  for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
+    const d = Hinv[2][0]*x + Hinv[2][1]*y + Hinv[2][2];
+    const sx = Math.round((Hinv[0][0]*x + Hinv[0][1]*y + Hinv[0][2]) / d);
+    const sy = Math.round((Hinv[1][0]*x + Hinv[1][1]*y + Hinv[1][2]) / d);
+    const idx = (y*ow + x)*4;
+    if (sx >= 0 && sx < CARD_W && sy >= 0 && sy < CARD_H) {
+      const sp = (sy*CARD_W + sx)*4; od[idx]=bd[sp]; od[idx+1]=bd[sp+1]; od[idx+2]=bd[sp+2];
+    } else { od[idx]=178; od[idx+1]=174; od[idx+2]=166; }
+    od[idx+3] = 255;
+  }
+  return out;
+}
+
+// ===================== Visualization & Main Pipeline =====================
+let state = { rawImgData: null, useCal: true };
+
+function drawIntervalPlot(br) {
+  const c = document.getElementById("ciCanvas"), ctx = c.getContext("2d"), W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  const padL = 52, padR = 20, padT = 26, padB = 34, pw = W - padL - padR, ph = H - padT - padB;
+  const minX = -20, maxX = 175;
+  const toX = v => padL + ((Math.max(minX, Math.min(maxX, v)) - minX) / (maxX - minX)) * pw;
+
+  // Risk zone shading (eco.json 0-10 Low, 10-80 Mid, 80+ High)
+  ctx.fillStyle = "rgba(16, 185, 129, 0.08)"; ctx.fillRect(toX(0), padT, toX(10) - toX(0), ph);
+  ctx.fillStyle = "rgba(245, 158, 11, 0.08)"; ctx.fillRect(toX(10), padT, toX(80) - toX(10), ph);
+  ctx.fillStyle = "rgba(239, 68, 68, 0.08)"; ctx.fillRect(toX(80), padT, toX(maxX) - toX(80), ph);
+
+  // Axis ticks
+  ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+  for (let v = 0; v <= 160; v += 20) {
+    const gx = toX(v);
+    ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, padT + ph); ctx.stroke();
+    ctx.fillStyle = "#94a3b8"; ctx.font = "11px sans-serif"; ctx.fillText(String(v), gx - 8, H - 12);
+  }
+  // Threshold lines
+  [[10, "#3b82f6", "低/中 (10)"], [80, "#ef4444", "中/高 (80)"]].forEach(([th, col, txt]) => {
+    ctx.save(); ctx.setLineDash([5, 4]); ctx.strokeStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(toX(th), padT); ctx.lineTo(toX(th), padT + ph); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = col; ctx.font = "bold 11px sans-serif"; ctx.fillText(txt, toX(th) + 4, padT + 14);
+  });
+
+  // Draw 2 horizontal interval bars: 2026 Fixed-x OLS vs Upgraded EIV
+  const drawBar = (y, lo, hi, pt, col, label) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 10; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(toX(lo), y); ctx.lineTo(toX(hi), y); ctx.stroke();
+    ctx.fillStyle = "#f8fafc"; ctx.beginPath(); ctx.arc(toX(pt), y, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#0b1120"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 12px sans-serif";
+    ctx.fillText(`${label}: [${lo.toFixed(1)}, ${hi.toFixed(1)}]`, padL + 8, y - 14);
+  };
+  drawBar(padT + ph * 0.38, br.ci26[0], br.ci26[1], br.pt, "#64748b", "2026 原版 Fixed-x OLS 95% 区间");
+  drawBar(padT + ph * 0.76, br.ciEiv[0], br.ciEiv[1], br.pt, "#14b8a6", "NemaKlear-Vision 升级 EIV 总误差 95% 区间");
+}
+
+function runPipeline() {
+  if (!state.rawImgData) return;
+  const raw = state.rawImgData;
+  const corners = detectFiducials(raw);
+  const deskewed = deskew(raw, corners);
+  const { M, meanDe } = fitPerChannelCCM(deskewed);
+  const calibrated = applyCCM(deskewed, M);
+
+  // Raw + overlay
+  const rc = document.getElementById("rawCanvas"); rc.width = raw.width; rc.height = raw.height;
+  const rctx = rc.getContext("2d"); rctx.putImageData(raw, 0, 0);
+  rctx.strokeStyle = "#14b8a6"; rctx.lineWidth = 5;
+  const ord = ["TL", "TR", "BR", "BL"];
+  rctx.beginPath(); ord.forEach((k, i) => { const [x,y] = corners[k]; i===0 ? rctx.moveTo(x,y) : rctx.lineTo(x,y); });
+  rctx.closePath(); rctx.stroke();
+  ord.forEach(k => { rctx.fillStyle = "#f59e0b"; rctx.beginPath(); rctx.arc(corners[k][0], corners[k][1], 11, 0, Math.PI*2); rctx.fill(); });
+  document.getElementById("rawMeta").textContent = `${raw.width}×${raw.height} · 4角已锁定`;
+
+  // Calibrated / Deskewed
+  const cc = document.getElementById("calCanvas"); cc.width = CARD_W; cc.height = CARD_H;
+  const cctx = cc.getContext("2d"); cctx.putImageData(state.useCal ? calibrated : deskewed, 0, 0);
+  cctx.strokeStyle = "#2dd4bf"; cctx.lineWidth = 3;
+  for (const [, , x1, y1, x2, y2] of STRIP_ROIS) cctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+  document.getElementById("calMeta").textContent = state.useCal ? `分通道 CCM 已启用 · 残差 ΔE=${meanDe.toFixed(2)}` : "未启用 CCM (原始偏色)";
+
+  // Sample ROIs & detect strip saturation
+  const rawS = {}, calS = {};
+  let saturated = false;
+  for (const [k, , x1, y1, x2, y2] of STRIP_ROIS) {
+    rawS[k] = { rgb: sampleRoi(deskewed, x1, y1, x2, y2) }; rawS[k].lab = rgb255ToLab(rawS[k].rgb);
+    calS[k] = { rgb: sampleRoi(calibrated, x1, y1, x2, y2) }; calS[k].lab = rgb255ToLab(calS[k].rgb);
+    if ((k !== "Blank" && (rawS[k].rgb[1] >= 249 || rawS[k].rgb[2] >= 249 || rawS[k].rgb.filter(v => v >= 249).length >= 2)) || (k === "Blank" && rawS[k].rgb.filter(v => v >= 249).length >= 2)) saturated = true;
+  }
+  const qcPass = state.useCal ? meanDe <= 4.5 : true;
+  const db3 = Math.max(0, (state.useCal ? calS.Channel_3.lab[2] - calS.Blank.lab[2] : rawS.Channel_3.lab[2] - rawS.Blank.lab[2]));
+  const db18 = Math.max(0, (state.useCal ? calS.Channel_18.lab[2] - calS.Blank.lab[2] : rawS.Channel_18.lab[2] - rawS.Blank.lab[2]));
+  const [x3, j3] = deltaBToA480AndJac(db3, "Channel_3");
+  const [x18, j18] = deltaBToA480AndJac(db18, "Channel_18");
+  const sigmaB = state.useCal ? Math.max(0.65, 0.55 * meanDe + 0.45) : 6.8;
+  const br = runBridge2026(x3, x18, sigmaB * j3, sigmaB * j18, saturated, qcPass);
+
+  // QC Chips + exact 2026 bridge.py CLI call preview!
+  const setChip = (id, text, cls) => { const el = document.getElementById(id); el.textContent = text; el.className = `qc-chip ${cls}`; };
+  setChip("qcPatch", qcPass ? `QC_PASS (ΔE=${meanDe.toFixed(2)})` : `QC_FAILED (ΔE=${meanDe.toFixed(2)})`, qcPass ? "qc-ok" : "qc-fail");
+  setChip("qcSat", saturated ? "SATURATED (需关闪光灯)" : "NOT SATURATED", saturated ? "qc-fail" : "qc-ok");
+  setChip("qcHull", br.inHull ? "IN 2026 CONVEX HULL" : "OUTSIDE HULL", br.inHull ? "qc-ok" : "qc-warn");
+  setChip("qcGrade", br.gradeUncertain ? `UNCERTAIN (${br.gEiv.join("/")})` : `CERTAIN (${br.gEiv[0]}风险)`, br.gradeUncertain ? "qc-warn" : "qc-ok");
+
+  const flags = `${saturated ? " --saturated" : ""}${!qcPass ? " --qc-failed" : ""}`;
+  document.getElementById("cliSnippet").textContent =
+    `# 自动生成的 2026 bridge.py 标准调用指令:\npython bridge.py ${x3.toFixed(6)} ${x18.toFixed(6)} --protocol-id ${CAL_2026.protocol_id}${flags}`;
+
+  // Banner & KPIs
+  const banner = document.getElementById("decisionBanner");
+  if (saturated || !qcPass) {
+    banner.className = "decision-banner tier-blocked";
+    document.getElementById("tierTitle").textContent = "⛔ 上游质控拦截（自动触发 bridge.py 阻断）";
+    document.getElementById("tierDesc").textContent = saturated
+      ? "检测到试纸条通道高光过曝饱和（RGB ≥ 249），自动置位 --saturated。请关闭手机闪光灯或避开反光重新拍摄！"
+      : `参考色卡校准残差 ΔE=${meanDe.toFixed(2)} 超限，自动置位 --qc-failed。请确保卡片平整无遮挡重拍。`;
+  } else {
+    banner.className = `decision-banner tier-${br.eco.key}`;
+    const uTag = br.gradeUncertain ? `（⚠️ EIV区间跨越 [${br.gEiv.join(" / ")}]，建议复测）` : "（✅ 区间未跨阈值，分级可靠）";
+    document.getElementById("tierTitle").textContent = `风险分级：${br.eco.band}风险 — ${br.eco.name} ${uTag}`;
+    document.getElementById("tierDesc").textContent = `遵循 NKU-China 2026 西班牙设施番茄 Seinhorst 产量模型（低 <10 / 中 10–80 / 高 ≥80 J2/100 cm³）。`;
+  }
+  document.getElementById("ecoCost").textContent = `${br.eco.cost.toFixed(0)} EUR/ha`;
+
+  document.getElementById("kpiMi").textContent = `${br.pt.toFixed(1)} J2/100cm³`;
+  document.getElementById("kpiCi26").textContent = `[${br.ci26[0].toFixed(1)}, ${br.ci26[1].toFixed(1)}]`;
+  document.getElementById("kpiGr26").textContent = `原版判定可能等级: [${br.g26.join("/")}]`;
+  document.getElementById("kpiCiEiv").textContent = `[${br.ciEiv[0].toFixed(1)}, ${br.ciEiv[1].toFixed(1)}]`;
+  document.getElementById("kpiVarShare").textContent = `上游拍照误差占总方差 ${br.upShare.toFixed(1)}%`;
+  document.getElementById("kpiA480").textContent = `${(x3*1000).toFixed(2)} / ${(x18*1000).toFixed(2)} mAU`;
+  document.getElementById("kpiDb").textContent = `校准 Δb*: ${db3.toFixed(1)} / ${db18.toFixed(1)} (σ=${sigmaB.toFixed(2)})`;
+  document.getElementById("ecoNet").textContent = `相对统一施药净收益: ${br.eco.netBenefit >= 0 ? "+" : ""}${br.eco.netBenefit.toFixed(0)} EUR/ha`;
+
+  document.getElementById("swatchBody").innerHTML = STRIP_ROIS.map(([k, lbl]) => {
+    const rr = rawS[k].rgb.map(Math.round), cr = calS[k].rgb.map(Math.round);
+    const val = k === "Blank" ? "0.0 (Ref)" : (k === "Channel_3" ? `${db3.toFixed(1)} / ${(x3*1000).toFixed(2)} mAU` : `${db18.toFixed(1)} / ${(x18*1000).toFixed(2)} mAU`);
+    return `<tr>
+      <td>${lbl}</td>
+      <td><span class="swatch" style="background:rgb(${rr.join(",")})"></span>(${rr.join(",")})</td>
+      <td><span class="swatch" style="background:rgb(${cr.join(",")})"></span>(${cr.join(",")})</td>
+      <td style="color:#5eead4; font-weight:600;">${val}</td>
+    </tr>`;
+  }).join("");
+
+  drawIntervalPlot(br);
+}
+
+// ===================== Events =====================
+function loadPreset(key) {
+  document.querySelectorAll(".preset-btn").forEach(b => b.classList.toggle("active", b.dataset.preset === key));
+  state.rawImgData = renderPreset(key);
+  runPipeline();
+}
+document.querySelectorAll(".preset-btn").forEach(b => b.addEventListener("click", () => loadPreset(b.dataset.preset)));
+document.getElementById("calOff").addEventListener("click", () => { state.useCal = false; document.getElementById("calOff").classList.add("active"); document.getElementById("calOn").classList.remove("active"); runPipeline(); });
+document.getElementById("calOn").addEventListener("click", () => { state.useCal = true; document.getElementById("calOn").classList.add("active"); document.getElementById("calOff").classList.remove("active"); runPipeline(); });
+
+const dz = document.getElementById("dropzone"), fi = document.getElementById("fileInput");
+dz.addEventListener("click", () => fi.click());
+dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("drag"); handleFile(e.dataTransfer.files[0]); });
+fi.addEventListener("change", e => handleFile(e.target.files[0]));
+function handleFile(file) {
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const tmp = document.createElement("canvas");
+    const sc = Math.min(1, 1400 / Math.max(img.width, img.height));
+    tmp.width = Math.round(img.width * sc); tmp.height = Math.round(img.height * sc);
+    tmp.getContext("2d").drawImage(img, 0, 0, tmp.width, tmp.height);
+    document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+    state.rawImgData = tmp.getContext("2d").getImageData(0, 0, tmp.width, tmp.height);
+    runPipeline();
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+loadPreset("T40_B80");
+</script>
+</body>
+</html>

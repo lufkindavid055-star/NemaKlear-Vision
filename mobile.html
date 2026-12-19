@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0b1120" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<title>NemaKlear-Vision 手机端</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #121c33;
+    --card2: #182542;
+    --border: #263759;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --teal: #14b8a6;
+    --teal-glow: rgba(20, 184, 166, 0.22);
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --green: #10b981;
+    --blue: #3b82f6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    line-height: 1.45;
+    overscroll-behavior-y: contain;
+  }
+  .app-shell {
+    max-width: 520px;
+    margin: 0 auto;
+    min-height: 100vh;
+    padding: env(safe-area-inset-top, 10px) 14px calc(26px + env(safe-area-inset-bottom, 12px));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 2px 4px;
+  }
+  .topbar h1 { margin: 0; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.2px; }
+  .topbar h1 span { color: var(--teal); }
+  .topbar .sub { font-size: 0.72rem; color: var(--muted); }
+  .badge-live {
+    font-size: 0.68rem;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(20, 184, 166, 0.14);
+    border: 1px solid rgba(20, 184, 166, 0.45);
+    color: #5eead4;
+    font-weight: 600;
+  }
+
+  /* Primary Capture CTA */
+  .capture-bar {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 10px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+    color: #fff;
+    border: none;
+    border-radius: 14px;
+    padding: 14px 12px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    box-shadow: 0 8px 22px rgba(13, 148, 136, 0.32);
+    cursor: pointer;
+    min-height: 52px;
+  }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-secondary {
+    background: var(--card2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 10px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    min-height: 52px;
+  }
+  .btn-secondary:active { background: #213257; }
+
+  /* Live Camera Modal */
+  .cam-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    background: #000;
+    flex-direction: column;
+  }
+  .cam-modal.open { display: flex; }
+  .cam-stage { position: relative; flex: 1; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .cam-stage video { width: 100%; height: 100%; object-fit: cover; }
+  .cam-guide {
+    position: absolute;
+    width: 86%;
+    aspect-ratio: 3 / 2;
+    border: 2px dashed rgba(45, 212, 191, 0.9);
+    border-radius: 12px;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+  }
+  .cam-guide::after {
+    content: "请将 4 个黑色定位方块对齐框内四角（关闭闪光灯）";
+    position: absolute;
+    bottom: -30px;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 0.78rem;
+    color: #99f6e4;
+  }
+  .cam-controls {
+    padding: 18px 20px calc(22px + env(safe-area-inset-bottom, 10px));
+    background: #0b1120;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .shutter {
+    width: 68px; height: 68px; border-radius: 50%;
+    border: 4px solid #fff; background: var(--teal);
+    cursor: pointer;
+  }
+  .cam-cancel { background: transparent; color: #cbd5e1; border: 1px solid #334155; border-radius: 10px; padding: 10px 16px; font-size: 0.85rem; }
+
+  /* Horizontal Preset Pills */
+  .preset-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 2px 0 4px;
+    scrollbar-width: none;
+  }
+  .preset-strip::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto;
+    background: var(--card);
+    color: #cbd5e1;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 0.77rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--teal-glow);
+    border-color: var(--teal);
+    color: #99f6e4;
+  }
+
+  /* Decision Banner */
+  .decision-card {
+    border-radius: 16px;
+    padding: 14px 16px;
+    border: 1px solid;
+  }
+  .tier-low { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.55); }
+  .tier-middle { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.55); }
+  .tier-high { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.6); }
+  .tier-blocked { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.9); }
+  .dec-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .dec-title { font-size: 1.02rem; font-weight: 800; }
+  .dec-cost { font-size: 1.05rem; font-weight: 800; color: #f8fafc; white-space: nowrap; }
+  .dec-sub { font-size: 0.78rem; color: #cbd5e1; margin-top: 5px; }
+
+  /* Card Panels */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 13px 14px;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  .panel-head h2 { margin: 0; font-size: 0.86rem; color: #e2e8f0; font-weight: 700; }
+  .seg-ctrl {
+    display: inline-flex;
+    background: #0b1324;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 2px;
+  }
+  .seg-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 0.73rem;
+    font-weight: 600;
+    padding: 5px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .seg-btn.active { background: var(--teal); color: #042f2e; }
+
+  /* Interactive Canvas Wrapper (Touch Draggable 4 Corners) */
+  .canvas-box {
+    position: relative;
+    width: 100%;
+    border-radius: 11px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #070c17;
+    touch-action: none;
+  }
+  .canvas-box canvas { width: 100%; height: auto; display: block; }
+  .hint-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 7px;
+    font-size: 0.73rem;
+    color: var(--muted);
+  }
+  .mini-btn {
+    background: var(--card2);
+    color: #99f6e4;
+    border: 1px solid rgba(20, 184, 166, 0.45);
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* 2x2 KPI Grid */
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .kpi {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .kpi .lbl { font-size: 0.7rem; color: var(--muted); }
+  .kpi .val { font-size: 1.08rem; font-weight: 800; margin-top: 2px; color: #f8fafc; }
+  .kpi .sub { font-size: 0.68rem; color: #5eead4; margin-top: 2px; }
+
+  /* QC Badges */
+  .qc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .qc-pill {
+    padding: 7px 8px;
+    border-radius: 9px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-align: center;
+    border: 1px solid;
+  }
+  .qc-ok { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+  .qc-warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.55); color: #fcd34d; }
+  .qc-fail { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.65); color: #fca5a5; }
+
+  /* Interval Chart */
+  canvas.ci-canvas { width: 100%; height: 170px; background: #091020; border: 1px solid var(--border); border-radius: 10px; display: block; }
+
+  /* Details / CLI */
+  details { font-size: 0.76rem; color: var(--muted); }
+  summary { cursor: pointer; font-weight: 600; color: #cbd5e1; padding: 4px 0; }
+  pre.code {
+    background: #070c17;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    color: #93c5fd;
+    font-size: 0.7rem;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+    margin: 8px 0 6px;
+  }
+  .copy-btn {
+    width: 100%;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Header -->
+  <div class="topbar">
+    <div>
+      <h1>NemaKlear-<span>Vision</span></h1>
+      <div class="sub">NKU-China 2026 手机田间读色与 EIV 预警端</div>
+    </div>
+    <span class="badge-live">手机离线直算</span>
+  </div>
+
+  <!-- Primary Camera / Upload Actions -->
+  <div class="capture-bar">
+    <button id="btnCamera" class="btn-primary">📷 拍摄检测卡</button>
+    <button id="btnGallery" class="btn-secondary">🖼️ 相册选图</button>
+  </div>
+  <!-- Native mobile camera & gallery inputs (works on HTTP & HTTPS on iOS/Android!) -->
+  <input id="inputCamera" type="file" accept="image/*" capture="environment" style="display:none" />
+  <input id="inputGallery" type="file" accept="image/*" style="display:none" />
+
+  <!-- Built-in 2026 Sample Presets -->
+  <div class="preset-strip">
+    <button class="chip" data-preset="T0_B80">🟢 低危·阴影 (Mi=0)</button>
+    <button class="chip active" data-preset="T40_B80">🟡 中危·冷光 (Mi=40)</button>
+    <button class="chip" data-preset="T120_B80">🔴 高危·暖光 (Mi=120)</button>
+    <button class="chip" data-preset="T120_B200_SAT">⛔ 闪光过曝·触发QC</button>
+  </div>
+
+  <!-- Decision Banner -->
+  <div id="decisionCard" class="decision-card tier-middle">
+    <div class="dec-top">
+      <div id="decTitle" class="dec-title">正在初始化...</div>
+      <div id="decCost" class="dec-cost">-- EUR/ha</div>
+    </div>
+    <div id="decSub" class="dec-sub"></div>
+  </div>
+
+  <!-- 2x2 KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="lbl">南方根结线虫估计 (Mi)</div>
+      <div id="kMi" class="val">--</div>
+      <div class="sub">J2 / 100 cm³ soil</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">EIV 总误差 95% 区间</div>
+      <div id="kEiv" class="val">--</div>
+      <div id="kShare" class="sub">拍照误差占比 --%</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">等效 A480 (x3 / x18)</div>
+      <div id="kA480" class="val">--</div>
+      <div id="kDb" class="sub">CIE Δb*: --</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">2026 原版 Fixed-x 区间</div>
+      <div id="kOld" class="val">--</div>
+      <div id="kDe" class="sub">色卡残差 ΔE = --</div>
+    </div>
+  </div>
+
+  <!-- Visual Inspection + Touch 4-Corner Fine Tuning -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>视觉矫正与色彩还原</h2>
+      <div class="seg-ctrl">
+        <button id="tabRaw" class="seg-btn active">原图/调角</button>
+        <button id="tabCal" class="seg-btn">CCM还原</button>
+      </div>
+    </div>
+    <div class="canvas-box">
+      <canvas id="viewCanvas" width="600" height="400"></canvas>
+    </div>
+    <div class="hint-row">
+      <span id="viewHint">💡 手指可拖拽橙色圆点微调四角位置</span>
+      <div style="display:flex; gap:6px;">
+        <button id="btnToggleCal" class="mini-btn">CCM: 开</button>
+        <button id="btnAutoDetect" class="mini-btn">自动重找角</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interval Comparison -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>2026 Fixed-x vs 升级 EIV 区间</h2>
+      <span id="netBenefit" style="font-size:0.73rem; color:#5eead4; font-weight:700;">--</span>
+    </div>
+    <canvas id="ciCanvas" class="ci-canvas" width="460" height="175"></canvas>
+  </div>
+
+  <!-- Auto QC Status (bridge.py hooks) -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>自动质控门控（对接 bridge.py）</h2>
+      <button id="btnLiveCam" class="mini-btn">🎥 实时取景</button>
+    </div>
+    <div class="qc-grid">
+      <div id="qPatch" class="qc-pill qc-ok">QC_PASS</div>
+      <div id="qSat" class="qc-pill qc-ok">NOT SATURATED</div>
+      <div id="qHull" class="qc-pill qc-ok">IN HULL</div>
+      <div id="qGrade" class="qc-pill qc-ok">CERTAIN</div>
+    </div>
+    <details style="margin-top:10px;">
+      <summary>展开 2026 bridge.py 命令与色块详情</summary>
+      <pre id="cliBox" class="code"></pre>
+      <button id="btnCopy" class="copy-btn">📋 复制分析报告 JSON</button>
+    </details>
+  </div>
+</div>
+
+<!-- Live Viewfinder Modal (for HTTPS / localhost live capture) -->
+<div id="camModal" class="cam-modal">
+  <div class="cam-stage">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div class="cam-guide"></div>
+  </div>
+  <div class="cam-controls">
+    <button id="camClose" class="cam-cancel">取消</button>
+    <button id="camSnap" class="shutter" aria-label="拍照"></button>
+    <div style="width:62px;"></div>
+  </div>
+</div>
+
+<script>
+// ===================== Frozen NKU-China 2026 Exact Parameters =====================
+const CAL_2026 = {
+  protocol_id: "SIM_V4_MI1TO10_CE10TO1_Q1_8H_A480",
+  beta: [3.602712159286246, -6196.765980748936, 57028.764270023144],
+  cov: [
+    [29.276640626244603, 514.5551886459958, -9774.17643600258],
+    [514.5551886459958, 175855.8942379809, -1339093.3606314466],
+    [-9774.17643600258, -1339093.3606314466, 12020789.735139275],
+  ],
+  residual_variance: 80.72998356648206,
+  t_crit_df6: 2.4469118487916806,
+  hull: [
+    [0.09930972301420503, -0.9950565707108524, -2.1508343647873675e-20],
+    [0.6193309391960723, -0.7851300451227881, -0.02341026680298247],
+    [0.11698662632821737, -0.9931334901514208, -0.00030948701321217143],
+    [-0.9399362295790983, 0.3413500905589874, 5.292628301086653e-21],
+    [-0.8518602188558153, 0.523769192995276, -0.0001020157200990044],
+    [-0.09614185369320202, 0.9953676426167544, -0.0023580262229363942],
+    [-0.10592051796054283, 0.9943745993713689, -0.0021478790773083374],
+  ],
+};
+const ECO_2026 = {
+  T: 6.0, m: 0.34, z: 0.95, gross_rev: 113500.0 * 0.690044053, test_cost: 5.0,
+  mid_th: 10.0, high_th: 80.0, uniform: { cost: 220.0, avoid: 0.586805 },
+  tiers: {
+    "低": { key: "low", name: "不进行专项防治", cost: 0.0, avoid: 0.0 },
+    "中": { key: "middle", name: "40% 氟吡菌酰胺制剂", cost: 220.0, avoid: 0.586805 },
+    "高": { key: "high", name: "鸡粪生物太阳能消毒", cost: 2700.0, avoid: 0.691234 },
+  },
+};
+const GAIN = { Channel_3: 14.0, Channel_18: 85.0 };
+const PRESETS = {
+  T0_B80:       { label: "SIM-V4-T0-B80",   mi: 0,   ce: 80,  x3: 0.0173199, x18: 0.0017286, gain: [0.88, 0.94, 1.06], exp: 0.52, off: 0.008, tilt: [[14,-12],[-24,16],[-18,-14],[22,18]] },
+  T40_B80:      { label: "SIM-V4-T40-B80",  mi: 40,  ce: 80,  x3: 0.0185731, x18: 0.0026717, gain: [0.76, 0.95, 1.30], exp: 0.92, off: 0.010, tilt: [[-18,24],[24,12],[16,-24],[-22,-10]] },
+  T120_B80:     { label: "SIM-V4-T120-B80", mi: 120, ce: 80,  x3: 0.0210434, x18: 0.0044016, gain: [1.28, 0.96, 0.58], exp: 0.96, off: 0.015, tilt: [[26,18],[-18,28],[-10,-20],[20,-14]] },
+  T120_B200_SAT:{ label: "SIM-V4-T120-B200",mi: 120, ce: 200, x3: 0.0464957, x18: 0.0068600, gain: [1.06, 1.04, 0.96], exp: 1.24, off: 0.065, tilt: [[-12,14],[16,-16],[22,14],[-14,-18]] },
+};
+
+// ===================== Card Geometry & Color Math =====================
+// Use 900x600 processing resolution (0.75x canonical) for ultra-fast <60ms execution on mobile phones!
+const SCALE = 0.75;
+const CARD_W = 900, CARD_H = 600;
+const FIDUCIALS = { TL: [90*SCALE, 90*SCALE], TR: [1110*SCALE, 90*SCALE], BR: [1110*SCALE, 710*SCALE], BL: [90*SCALE, 710*SCALE] };
+const REF_PATCHES = [
+  ["White",      185, 190, 305, 270, [242, 242, 240]],
+  ["MidGray",    185, 290, 305, 370, [132, 132, 130]],
+  ["Black",      185, 390, 305, 470, [32,  32,  34]],
+  ["YellowLow",  185, 490, 305, 570, [242, 232, 168]],
+  ["YellowMid",  185, 590, 305, 670, [238, 206, 78]],
+  ["YellowHigh", 330, 590, 450, 670, [226, 174, 24]],
+].map(([n, x1, y1, x2, y2, rgb]) => [n, Math.round(x1*SCALE), Math.round(y1*SCALE), Math.round(x2*SCALE), Math.round(y2*SCALE), rgb]);
+const STRIP_ROIS = [
+  ["Channel_3",  "Ch-3",  520, 220, 980, 315],
+  ["Channel_18", "Ch-18", 520, 375, 980, 470],
+  ["Blank",      "Blank", 520, 530, 980, 625],
+].map(([k, l, x1, y1, x2, y2]) => [k, l, Math.round(x1*SCALE), Math.round(y1*SCALE), Math.round(x2*SCALE), Math.round(y2*SCALE)]);
+
+const srgbToLin = c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const linToSrgb = c => { const x = Math.max(0, Math.min(1, c)); return x <= 0.0031308 ? 12.92*x : 1.055*Math.pow(Math.max(x, 1e-12), 1/2.4) - 0.055; };
+function linRgbToLab(r, g, b) {
+  const x = (0.4124564*r + 0.3575761*g + 0.1804375*b) / 0.95047;
+  const y = (0.2126729*r + 0.7151522*g + 0.0721750*b) / 1.00000;
+  const z = (0.0193339*r + 0.1191920*g + 0.9503041*b) / 1.08883;
+  const f = t => (t > 216/24389 ? Math.cbrt(Math.max(t, 1e-12)) : ((24389/27)*t + 16)/116);
+  const fx = f(x), fy = f(y), fz = f(z);
+  return [116*fy - 16, 500*(fx - fy), 200*(fy - fz)];
+}
+const rgb255ToLab = rgb => linRgbToLab(srgbToLin(rgb[0]/255), srgbToLin(rgb[1]/255), srgbToLin(rgb[2]/255));
+function betaxanthinLevelToSrgb(level) {
+  const lv = Math.max(0, Math.min(1, level)), base = [0.88, 0.87, 0.84], k = [0.08, 0.42, 3.85];
+  return [0,1,2].map(i => Math.round(linToSrgb(base[i] * Math.exp(-k[i]*lv)) * 255));
+}
+const BLANK_B0 = rgb255ToLab(betaxanthinLevelToSrgb(0))[2];
+function deltaBToA480AndJac(db, ch) {
+  const gain = GAIN[ch];
+  const inv = target => {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 18; i++) {
+      const m = 0.5*(lo+hi);
+      if (rgb255ToLab(betaxanthinLevelToSrgb(m))[2] - BLANK_B0 < target) lo = m; else hi = m;
+    }
+    return 0.5*(lo+hi);
+  };
+  const dbc = Math.max(0, Math.min(75, db)), lv = inv(dbc);
+  const jac = Math.max((inv(Math.min(75, dbc+0.5)) - inv(Math.max(0, dbc-0.5))) / 1.0, 1e-4) / gain;
+  return [lv / gain, jac];
+}
+
+// ===================== Linear Algebra & CV =====================
+function solveLinear(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let col = 0; col < n; col++) {
+    let piv = col;
+    for (let r = col+1; r < n; r++) if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+    [M[col], M[piv]] = [M[piv], M[col]];
+    const d = M[col][col] || 1e-12;
+    for (let j = col; j <= n; j++) M[col][j] /= d;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const f = M[r][col];
+      for (let j = col; j <= n; j++) M[r][j] -= f * M[col][j];
+    }
+  }
+  return M.map(r => r[n]);
+}
+function computeHomography(srcPts, dstPts) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = srcPts[i], [u, v] = dstPts[i];
+    A.push([x, y, 1, 0, 0, 0, -u*x, -u*y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v*x, -v*y]); b.push(v);
+  }
+  const h = solveLinear(A, b);
+  return [[h[0], h[1], h[2]], [h[3], h[4], h[5]], [h[6], h[7], 1]];
+}
+
+function detectFiducials(imgData) {
+  const { width: W, height: H, data } = imgData;
+  const gray = new Float32Array(W * H);
+  for (let i = 0, p = 0; i < gray.length; i++, p += 4) gray[i] = 0.299*data[p] + 0.587*data[p+1] + 0.114*data[p+2];
+  const quads = {
+    TL: [0, Math.floor(W*0.36), 0, Math.floor(H*0.42)],
+    TR: [Math.floor(W*0.64), W, 0, Math.floor(H*0.42)],
+    BR: [Math.floor(W*0.64), W, Math.floor(H*0.58), H],
+    BL: [0, Math.floor(W*0.36), Math.floor(H*0.58), H],
+  };
+  const mx = Math.max(4, Math.floor(W*0.015)), my = Math.max(4, Math.floor(H*0.015)), out = {};
+  for (const [k, [x0, x1, y0, y1]] of Object.entries(quads)) {
+    const vals = [];
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) vals.push(gray[y*W + x]);
+    vals.sort((a,b) => a-b);
+    const lo = vals[Math.floor(vals.length*0.02)] || 0, hi = vals[Math.floor(vals.length*0.95)] || 255;
+    const thr = lo + 0.30 * Math.max(hi - lo, 15);
+    const pts = [];
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+      if (gray[y*W + x] < thr && x > mx && x < W-mx && y > my && y < H-my) pts.push([x, y]);
+    }
+    if (pts.length < 15) { out[k] = [FIDUCIALS[k][0]*W/CARD_W, FIDUCIALS[k][1]*H/CARD_H]; continue; }
+    const xs = pts.map(p=>p[0]).sort((a,b)=>a-b), ys = pts.map(p=>p[1]).sort((a,b)=>a-b);
+    let cx = xs[Math.floor(xs.length/2)], cy = ys[Math.floor(ys.length/2)], rad = Math.max(18, 0.065*Math.max(W,H));
+    for (let it = 0; it < 3; it++) {
+      let sx = 0, sy = 0, cnt = 0, r2 = rad*rad;
+      for (const [px, py] of pts) if ((px-cx)**2 + (py-cy)**2 < r2) { sx += px; sy += py; cnt++; }
+      if (cnt < 10) break;
+      cx = sx/cnt; cy = sy/cnt; rad *= 0.85;
+    }
+    out[k] = [cx, cy];
+  }
+  return out;
+}
+
+function deskew(srcImg, corners) {
+  const keys = ["TL", "TR", "BR", "BL"];
+  const H = computeHomography(keys.map(k => FIDUCIALS[k]), keys.map(k => corners[k]));
+  const out = new ImageData(CARD_W, CARD_H), { width: sw, height: sh, data: sd } = srcImg, od = out.data;
+  for (let y = 0; y < CARD_H; y++) for (let x = 0; x < CARD_W; x++) {
+    const den = H[2][0]*x + H[2][1]*y + H[2][2];
+    const sx = (H[0][0]*x + H[0][1]*y + H[0][2]) / den;
+    const sy = (H[1][0]*x + H[1][1]*y + H[1][2]) / den;
+    const ix = Math.floor(sx), iy = Math.floor(sy), idx = (y*CARD_W + x)*4;
+    if (ix >= 0 && ix < sw-1 && iy >= 0 && iy < sh-1) {
+      const fx = sx - ix, fy = sy - iy, p00 = (iy*sw + ix)*4, p10 = p00+4, p01 = p00 + sw*4, p11 = p01+4;
+      for (let c = 0; c < 3; c++) {
+        od[idx+c] = Math.round((sd[p00+c]*(1-fx) + sd[p10+c]*fx)*(1-fy) + (sd[p01+c]*(1-fx) + sd[p11+c]*fx)*fy);
+      }
+    } else { od[idx]=od[idx+1]=od[idx+2]=200; }
+    od[idx+3] = 255;
+  }
+  return out;
+}
+
+function sampleRoi(imgData, x1, y1, x2, y2, inset = 0.24) {
+  const dx = Math.floor((x2-x1)*inset), dy = Math.floor((y2-y1)*inset), { width: W, data } = imgData;
+  const rA=[], gA=[], bA=[];
+  for (let y = y1+dy; y < y2-dy; y += 2) for (let x = x1+dx; x < x2-dx; x += 2) {
+    const p = (y*W + x)*4; rA.push(data[p]); gA.push(data[p+1]); bA.push(data[p+2]);
+  }
+  const tm = a => { a.sort((u,v)=>u-v); const l=Math.floor(a.length*0.1), h=Math.max(l+1, Math.floor(a.length*0.9)); let s=0; for(let i=l;i<h;i++)s+=a[i]; return s/(h-l); };
+  return [tm(rA), tm(gA), tm(bA)];
+}
+
+function fitPerChannelCCM(deskewed) {
+  const obsRgb = [], X = [], Y = [];
+  for (const [, x1, y1, x2, y2, rgbTrue] of REF_PATCHES) {
+    const obs = sampleRoi(deskewed, x1, y1, x2, y2, 0.25);
+    obsRgb.push(obs);
+    X.push([srgbToLin(obs[0]/255), srgbToLin(obs[1]/255), srgbToLin(obs[2]/255)]);
+    Y.push([srgbToLin(rgbTrue[0]/255), srgbToLin(rgbTrue[1]/255), srgbToLin(rgbTrue[2]/255)]);
+  }
+  const lam = 1e-4, M = [[0,0,0],[0,0,0],[0,0,0],[0,0,0]];
+  for (let c = 0; c < 3; c++) {
+    const ok = obsRgb.map(r => r[c] < 249 && r[c] > 3);
+    const w = ok.map(v => (ok.filter(Boolean).length >= 2 ? (v ? 1.0 : 0.01) : 1.0));
+    let sxx = lam, sx = 0, sw = lam, sxy = lam, sy = 0;
+    for (let n = 0; n < X.length; n++) { sxx += w[n]*X[n][c]*X[n][c]; sx += w[n]*X[n][c]; sw += w[n]; sxy += w[n]*X[n][c]*Y[n][c]; sy += w[n]*Y[n][c]; }
+    const [a, b] = solveLinear([[sxx, sx], [sx, sw]], [sxy, sy]);
+    M[c][c] = a; M[3][c] = b;
+  }
+  let sumDe = 0, cnt = 0;
+  for (let n = 0; n < X.length; n++) {
+    if (!obsRgb[n].every(v => v < 249 && v > 3)) continue;
+    const pr = [0,1,2].map(c => Math.max(0, Math.min(1, X[n][c]*M[c][c] + M[3][c])));
+    const l1 = linRgbToLab(pr[0], pr[1], pr[2]), l2 = linRgbToLab(Y[n][0], Y[n][1], Y[n][2]);
+    sumDe += Math.hypot(l1[0]-l2[0], l1[1]-l2[1], l1[2]-l2[2]); cnt++;
+  }
+  return { M, meanDe: cnt > 0 ? sumDe / cnt : 1.0 };
+}
+
+function applyCCM(deskewed, M) {
+  const out = new ImageData(CARD_W, CARD_H), sd = deskewed.data, od = out.data;
+  for (let i = 0; i < sd.length; i += 4) {
+    od[i]   = Math.round(linToSrgb(srgbToLin(sd[i]/255)*M[0][0] + M[3][0]) * 255);
+    od[i+1] = Math.round(linToSrgb(srgbToLin(sd[i+1]/255)*M[1][1] + M[3][1]) * 255);
+    od[i+2] = Math.round(linToSrgb(srgbToLin(sd[i+2]/255)*M[2][2] + M[3][2]) * 255);
+    od[i+3] = 255;
+  }
+  return out;
+}
+
+// ===================== Exact 2026 Model + EIV =====================
+function evalEco(d) {
+  const dp = Math.max(0, d);
+  const band = dp < ECO_2026.mid_th ? "低" : (dp < ECO_2026.high_th ? "中" : "高");
+  const tier = ECO_2026.tiers[band];
+  const relY = dp <= ECO_2026.T ? 1.0 : ECO_2026.m + (1 - ECO_2026.m) * Math.pow(ECO_2026.z, dp - ECO_2026.T);
+  const loss = ECO_2026.gross_rev * (1 - relY);
+  const guided = loss * (1 - tier.avoid) + tier.cost + ECO_2026.test_cost;
+  const uniform = loss * (1 - ECO_2026.uniform.avoid) + ECO_2026.uniform.cost;
+  return { band, ...tier, netBenefit: uniform - guided };
+}
+
+function runBridge2026(x3, x18, sx3, sx18, saturated, qcPass) {
+  const b = CAL_2026.beta, C = CAL_2026.cov, a = [1, x3, x18];
+  const pt = b[0] + b[1]*x3 + b[2]*x18;
+  let aCa = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) aCa += a[i]*C[i][j]*a[j];
+  const varOls = CAL_2026.residual_variance + aCa;
+  const r26 = CAL_2026.t_crit_df6 * Math.sqrt(Math.max(varOls, 0));
+  const varUp = Math.max(0, b[1]*b[1]*sx3*sx3 + b[2]*b[2]*sx18*sx18 + 2*0.35*b[1]*b[2]*sx3*sx18);
+  const varTot = varOls + varUp;
+  const rEiv = CAL_2026.t_crit_df6 * Math.sqrt(Math.max(varTot, 0));
+  const inHull = !CAL_2026.hull.some(h => h[0]*x3 + h[1]*x18 + h[2] > 1e-9);
+  const gradesOf = (lo, hi) => {
+    const lp = Math.max(0, lo), hp = Math.max(lp, hi), pts = [lp, hp, Math.max(0, pt)];
+    if (lp <= 10 && 10 <= hp) pts.push(10);
+    if (lp <= 80 && 80 <= hp) pts.push(80);
+    const set = new Set(pts.map(v => evalEco(v).band));
+    return ["低", "中", "高"].filter(g => set.has(g));
+  };
+  return {
+    pt, ci26: [pt - r26, pt + r26], ciEiv: [pt - rEiv, pt + rEiv],
+    upShare: (varUp / Math.max(varTot, 1e-9)) * 100,
+    inHull, saturated, qcPass,
+    g26: gradesOf(pt - r26, pt + r26),
+    gEiv: gradesOf(pt - rEiv, pt + rEiv),
+    eco: evalEco(pt),
+  };
+}
+
+// ===================== Preset Renderer =====================
+function renderPreset(key) {
+  const cfg = PRESETS[key];
+  const cols = {
+    Channel_3: betaxanthinLevelToSrgb(Math.min(1, cfg.x3 * GAIN.Channel_3)),
+    Channel_18: betaxanthinLevelToSrgb(Math.min(1, cfg.x18 * GAIN.Channel_18)),
+    Blank: betaxanthinLevelToSrgb(0),
+  };
+  const off = document.createElement("canvas"); off.width = CARD_W; off.height = CARD_H;
+  const ctx = off.getContext("2d");
+  ctx.fillStyle = "#f7f8fa"; ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.strokeStyle = "#cdd4de"; ctx.lineWidth = 2; ctx.strokeRect(14, 14, CARD_W-28, CARD_H-28);
+  for (const [cx, cy] of Object.values(FIDUCIALS)) {
+    const r1 = 33, r2 = 22, r3 = 13;
+    ctx.fillStyle = "#0f0f12"; ctx.fillRect(cx-r1, cy-r1, r1*2, r1*2);
+    ctx.fillStyle = "#f8f8f8"; ctx.fillRect(cx-r2, cy-r2, r2*2, r2*2);
+    ctx.fillStyle = "#0f0f12"; ctx.fillRect(cx-r3, cy-r3, r3*2, r3*2);
+  }
+  ctx.fillStyle = "#14223a"; ctx.font = "bold 24px sans-serif";
+  ctx.fillText("NemaKlear-Vision | NKU-China 2026", 138, 68);
+  ctx.fillStyle = "#5c687a"; ctx.font = "14px sans-serif";
+  ctx.fillText(`${cfg.label} (Mi=${cfg.mi}, Ce=${cfg.ce})`, 138, 94);
+  for (const [, x1, y1, x2, y2, rgb] of REF_PATCHES) {
+    ctx.fillStyle = `rgb(${rgb.join(",")})`; ctx.fillRect(x1, y1, x2-x1, y2-y1);
+    ctx.strokeStyle = "#78808c"; ctx.lineWidth = 1.5; ctx.strokeRect(x1, y1, x2-x1, y2-y1);
+  }
+  for (const [k, l, x1, y1, x2, y2] of STRIP_ROIS) {
+    ctx.fillStyle = "#243044"; ctx.font = "bold 14px sans-serif"; ctx.fillText(l, x1, y1 - 6);
+    ctx.fillStyle = `rgb(${cols[k].join(",")})`; ctx.fillRect(x1, y1, x2-x1, y2-y1);
+    ctx.strokeStyle = "#465264"; ctx.lineWidth = 2; ctx.strokeRect(x1, y1, x2-x1, y2-y1);
+  }
+  const bd = ctx.getImageData(0, 0, CARD_W, CARD_H).data;
+  for (let i = 0; i < bd.length; i += 4) for (let c = 0; c < 3; c++) {
+    bd[i+c] = Math.round(linToSrgb(srgbToLin(bd[i+c]/255)*cfg.gain[c]*cfg.exp + cfg.off) * 255);
+  }
+  const pad = 45, ow = CARD_W + 2*pad, oh = CARD_H + 2*pad;
+  const Hinv = computeHomography([
+    [pad + cfg.tilt[0][0]*SCALE, pad + cfg.tilt[0][1]*SCALE],
+    [pad + CARD_W + cfg.tilt[1][0]*SCALE, pad + cfg.tilt[1][1]*SCALE],
+    [pad + CARD_W + cfg.tilt[2][0]*SCALE, pad + CARD_H + cfg.tilt[2][1]*SCALE],
+    [pad + cfg.tilt[3][0]*SCALE, pad + CARD_H + cfg.tilt[3][1]*SCALE],
+  ], [[0,0],[CARD_W,0],[CARD_W,CARD_H],[0,CARD_H]]);
+  const out = new ImageData(ow, oh), od = out.data;
+  for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
+    const d = Hinv[2][0]*x + Hinv[2][1]*y + Hinv[2][2];
+    const sx = Math.round((Hinv[0][0]*x + Hinv[0][1]*y + Hinv[0][2]) / d);
+    const sy = Math.round((Hinv[1][0]*x + Hinv[1][1]*y + Hinv[1][2]) / d);
+    const idx = (y*ow + x)*4;
+    if (sx >= 0 && sx < CARD_W && sy >= 0 && sy < CARD_H) {
+      const sp = (sy*CARD_W + sx)*4; od[idx]=bd[sp]; od[idx+1]=bd[sp+1]; od[idx+2]=bd[sp+2];
+    } else { od[idx]=178; od[idx+1]=174; od[idx+2]=166; }
+    od[idx+3] = 255;
+  }
+  return out;
+}
+
+// ===================== State, Touch Corner Drag & Rendering =====================
+let state = {
+  rawImg: null,
+  corners: null,
+  deskewed: null,
+  calibrated: null,
+  viewTab: "raw",
+  useCal: true,
+  draggingKey: null,
+  lastReport: null,
+};
+
+function drawInterval(br) {
+  const c = document.getElementById("ciCanvas"), ctx = c.getContext("2d"), W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  const padL = 22, padR = 16, padT = 22, padB = 26, pw = W - padL - padR, ph = H - padT - padB;
+  const minX = -20, maxX = 165;
+  const toX = v => padL + ((Math.max(minX, Math.min(maxX, v)) - minX) / (maxX - minX)) * pw;
+
+  ctx.fillStyle = "rgba(16,185,129,0.08)"; ctx.fillRect(toX(0), padT, toX(10)-toX(0), ph);
+  ctx.fillStyle = "rgba(245,158,11,0.08)"; ctx.fillRect(toX(10), padT, toX(80)-toX(10), ph);
+  ctx.fillStyle = "rgba(239,68,68,0.08)"; ctx.fillRect(toX(80), padT, toX(maxX)-toX(80), ph);
+
+  ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+  for (let v = 0; v <= 160; v += 20) {
+    const gx = toX(v); ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, padT+ph); ctx.stroke();
+    ctx.fillStyle = "#94a3b8"; ctx.font = "10px sans-serif"; ctx.fillText(String(v), gx-6, H-9);
+  }
+  [[10, "#3b82f6", "10"], [80, "#ef4444", "80"]].forEach(([th, col, t]) => {
+    ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle = col; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(toX(th), padT); ctx.lineTo(toX(th), padT+ph); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = col; ctx.font = "bold 10px sans-serif"; ctx.fillText(`阈值${t}`, toX(th)+3, padT+11);
+  });
+  const bar = (y, lo, hi, pt, col, lbl) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 8; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(toX(lo), y); ctx.lineTo(toX(hi), y); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(toX(pt), y, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 11px sans-serif";
+    ctx.fillText(`${lbl}: [${lo.toFixed(1)}, ${hi.toFixed(1)}]`, padL+4, y-11);
+  };
+  bar(padT + ph*0.36, br.ci26[0], br.ci26[1], br.pt, "#64748b", "2026 Fixed-x");
+  bar(padT + ph*0.78, br.ciEiv[0], br.ciEiv[1], br.pt, "#14b8a6", "升级 EIV 总误差");
+}
+
+function drawActiveCanvas() {
+  const c = document.getElementById("viewCanvas"), ctx = c.getContext("2d");
+  if (!state.rawImg) return;
+  if (state.viewTab === "raw") {
+    c.width = state.rawImg.width; c.height = state.rawImg.height;
+    ctx.putImageData(state.rawImg, 0, 0);
+    const ord = ["TL", "TR", "BR", "BL"];
+    ctx.strokeStyle = "#14b8a6"; ctx.lineWidth = Math.max(3, c.width / 220);
+    ctx.beginPath();
+    ord.forEach((k, i) => { const [x,y] = state.corners[k]; i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y); });
+    ctx.closePath(); ctx.stroke();
+    const r = Math.max(14, c.width / 46);
+    ord.forEach(k => {
+      const [x,y] = state.corners[k];
+      ctx.fillStyle = "rgba(245, 158, 11, 0.9)";
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = "#0b1120"; ctx.font = `bold ${Math.round(r*0.8)}px sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(k, x, y);
+    });
+    document.getElementById("viewHint").textContent = "💡 手指可拖拽 4 个橙色角点精确对齐黑色方块";
+  } else {
+    c.width = CARD_W; c.height = CARD_H;
+    ctx.putImageData(state.useCal ? state.calibrated : state.deskewed, 0, 0);
+    ctx.strokeStyle = "#2dd4bf"; ctx.lineWidth = 3;
+    for (const [, , x1, y1, x2, y2] of STRIP_ROIS) ctx.strokeRect(x1, y1, x2-x1, y2-y1);
+    document.getElementById("viewHint").textContent = state.useCal ? "✅ 已透视拉正并应用 6 色块分通道 CCM 还原" : "⚠️ 当前关闭 CCM（仅展示原始偏色）";
+  }
+}
+
+function runAnalysis() {
+  if (!state.rawImg || !state.corners) return;
+  state.deskewed = deskew(state.rawImg, state.corners);
+  const { M, meanDe } = fitPerChannelCCM(state.deskewed);
+  state.calibrated = applyCCM(state.deskewed, M);
+
+  const rawS = {}, calS = {};
+  let saturated = false;
+  for (const [k, , x1, y1, x2, y2] of STRIP_ROIS) {
+    rawS[k] = { rgb: sampleRoi(state.deskewed, x1, y1, x2, y2) }; rawS[k].lab = rgb255ToLab(rawS[k].rgb);
+    calS[k] = { rgb: sampleRoi(state.calibrated, x1, y1, x2, y2) }; calS[k].lab = rgb255ToLab(calS[k].rgb);
+    if ((k !== "Blank" && (rawS[k].rgb[1] >= 249 || rawS[k].rgb[2] >= 249 || rawS[k].rgb.filter(v => v >= 249).length >= 2)) || (k === "Blank" && rawS[k].rgb.filter(v => v >= 249).length >= 2)) {
+      saturated = true;
+    }
+  }
+  const qcPass = state.useCal ? meanDe <= 4.5 : true;
+  const db3 = Math.max(0, state.useCal ? calS.Channel_3.lab[2] - calS.Blank.lab[2] : rawS.Channel_3.lab[2] - rawS.Blank.lab[2]);
+  const db18 = Math.max(0, state.useCal ? calS.Channel_18.lab[2] - calS.Blank.lab[2] : rawS.Channel_18.lab[2] - rawS.Blank.lab[2]);
+  const [x3, j3] = deltaBToA480AndJac(db3, "Channel_3");
+  const [x18, j18] = deltaBToA480AndJac(db18, "Channel_18");
+  const sigmaB = state.useCal ? Math.max(0.65, 0.55*meanDe + 0.45) : 6.8;
+  const br = runBridge2026(x3, x18, sigmaB*j3, sigmaB*j18, saturated, qcPass);
+
+  // Banner
+  const card = document.getElementById("decisionCard");
+  if (saturated || !qcPass) {
+    card.className = "decision-card tier-blocked";
+    document.getElementById("decTitle").textContent = "⛔ 质控拦截（请重拍）";
+    document.getElementById("decSub").textContent = saturated
+      ? "检测到试纸条/空白区过曝饱和（--saturated），请关闭闪光灯并避开强反光重新拍摄。"
+      : `色卡残差 ΔE=${meanDe.toFixed(2)} 超限（--qc-failed），请拖拽四角对齐或重新平拍。`;
+  } else {
+    card.className = `decision-card tier-${br.eco.key}`;
+    const u = br.gEiv.length > 1 ? ` · ⚠️ 跨阈值[${br.gEiv.join("/")}]建议复测` : " · ✅ 分级可靠";
+    document.getElementById("decTitle").textContent = `${br.eco.band}风险：${br.eco.name}`;
+    document.getElementById("decSub").textContent = `2026 西班牙设施番茄阈值 (<10 / 10–80 / ≥80)${u}`;
+  }
+  document.getElementById("decCost").textContent = `${br.eco.cost.toFixed(0)} EUR/ha`;
+
+  // KPIs
+  document.getElementById("kMi").textContent = `${br.pt.toFixed(1)}`;
+  document.getElementById("kEiv").textContent = `[${br.ciEiv[0].toFixed(0)}, ${br.ciEiv[1].toFixed(0)}]`;
+  document.getElementById("kShare").textContent = `拍照噪声占总方差 ${br.upShare.toFixed(1)}%`;
+  document.getElementById("kA480").textContent = `${(x3*1000).toFixed(1)} / ${(x18*1000).toFixed(2)} mAU`;
+  document.getElementById("kDb").textContent = `CIE Δb*: ${db3.toFixed(1)} / ${db18.toFixed(1)}`;
+  document.getElementById("kOld").textContent = `[${br.ci26[0].toFixed(0)}, ${br.ci26[1].toFixed(0)}]`;
+  document.getElementById("kDe").textContent = `色卡残差 ΔE = ${meanDe.toFixed(2)}`;
+  document.getElementById("netBenefit").textContent = `净收益 ${br.eco.netBenefit >= 0 ? "+" : ""}${br.eco.netBenefit.toFixed(0)} EUR/ha`;
+
+  // QC Pills
+  const sp = (id, t, c) => { const el = document.getElementById(id); el.textContent = t; el.className = `qc-pill ${c}`; };
+  sp("qPatch", qcPass ? `QC_PASS (ΔE=${meanDe.toFixed(2)})` : `QC_FAILED`, qcPass ? "qc-ok" : "qc-fail");
+  sp("qSat", saturated ? "SATURATED (需关闪光灯)" : "NOT SATURATED", saturated ? "qc-fail" : "qc-ok");
+  sp("qHull", br.inHull ? "IN 2026 HULL" : "OUTSIDE HULL", br.inHull ? "qc-ok" : "qc-warn");
+  sp("qGrade", br.gEiv.length > 1 ? `UNCERTAIN (${br.gEiv.join("/")})` : `CERTAIN (${br.gEiv[0]})`, br.gEiv.length > 1 ? "qc-warn" : "qc-ok");
+
+  const flags = `${saturated ? " --saturated" : ""}${!qcPass ? " --qc-failed" : ""}`;
+  document.getElementById("cliBox").textContent =
+    `python bridge.py ${x3.toFixed(6)} ${x18.toFixed(6)} --protocol-id ${CAL_2026.protocol_id}${flags}`;
+
+  state.lastReport = {
+    protocol_id: CAL_2026.protocol_id,
+    x3_A480: Number(x3.toFixed(6)),
+    x18_A480: Number(x18.toFixed(6)),
+    density_J2_100cm3: Number(br.pt.toFixed(2)),
+    ci95_2026_fixed_x: br.ci26.map(v => Number(v.toFixed(2))),
+    ci95_eiv_upgraded: br.ciEiv.map(v => Number(v.toFixed(2))),
+    qc_pass: qcPass,
+    saturated,
+    patch_dE: Number(meanDe.toFixed(2)),
+    eco_band: br.eco.band,
+    eco_plan: br.eco.name,
+    eco_cost_eur_ha: br.eco.cost,
+  };
+
+  drawActiveCanvas();
+  drawInterval(br);
+}
+
+// ===================== Image Loading (Auto Portrait -> Landscape Rotation) =====================
+function ingestCanvasSource(srcEl, w, h) {
+  const tmp = document.createElement("canvas");
+  const isPortrait = h > w;
+  const maxDim = 1100;
+  const sc = Math.min(1, maxDim / Math.max(w, h));
+  const dw = Math.round(w * sc), dh = Math.round(h * sc);
+  if (isPortrait) {
+    // Auto-rotate portrait phone capture 90 deg CCW to landscape card orientation
+    tmp.width = dh; tmp.height = dw;
+    const ctx = tmp.getContext("2d");
+    ctx.translate(0, dw);
+    ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(srcEl, 0, 0, dw, dh);
+  } else {
+    tmp.width = dw; tmp.height = dh;
+    tmp.getContext("2d").drawImage(srcEl, 0, 0, dw, dh);
+  }
+  document.querySelectorAll(".chip").forEach(b => b.classList.remove("active"));
+  state.rawImg = tmp.getContext("2d").getImageData(0, 0, tmp.width, tmp.height);
+  state.corners = detectFiducials(state.rawImg);
+  runAnalysis();
+}
+
+function handleFileInput(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => { ingestCanvasSource(img, img.width, img.height); URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(file);
+  e.target.value = "";
+}
+
+// ===================== Pointer / Touch Dragging for 4 Corner Handles =====================
+const viewCanvas = document.getElementById("viewCanvas");
+function getCanvasPos(ev) {
+  const rect = viewCanvas.getBoundingClientRect();
+  const pt = ev.touches ? ev.touches[0] : ev;
+  return [(pt.clientX - rect.left) * (viewCanvas.width / rect.width), (pt.clientY - rect.top) * (viewCanvas.height / rect.height)];
+}
+function onPointerDown(ev) {
+  if (state.viewTab !== "raw" || !state.corners) return;
+  const [x, y] = getCanvasPos(ev);
+  const hitR = Math.max(36, viewCanvas.width * 0.08);
+  let best = null, bestD = hitR;
+  for (const [k, [cx, cy]] of Object.entries(state.corners)) {
+    const d = Math.hypot(x - cx, y - cy);
+    if (d < bestD) { bestD = d; best = k; }
+  }
+  if (best) { state.draggingKey = best; ev.preventDefault(); }
+}
+function onPointerMove(ev) {
+  if (!state.draggingKey) return;
+  ev.preventDefault();
+  const [x, y] = getCanvasPos(ev);
+  state.corners[state.draggingKey] = [Math.max(4, Math.min(viewCanvas.width-4, x)), Math.max(4, Math.min(viewCanvas.height-4, y))];
+  drawActiveCanvas();
+}
+function onPointerUp() {
+  if (!state.draggingKey) return;
+  state.draggingKey = null;
+  runAnalysis();
+}
+viewCanvas.addEventListener("pointerdown", onPointerDown);
+window.addEventListener("pointermove", onPointerMove, { passive: false });
+window.addEventListener("pointerup", onPointerUp);
+
+// ===================== Live Camera Viewfinder (HTTPS / localhost) =====================
+let camStream = null;
+const camModal = document.getElementById("camModal"), camVideo = document.getElementById("camVideo");
+function closeLiveCam() {
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  camModal.classList.remove("open");
+}
+document.getElementById("btnLiveCam").addEventListener("click", async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert("当前为局域网 HTTP 模式，浏览器限制实时流；请直接使用顶部【📷 拍摄检测卡】按钮调用手机原生后置相机！");
+    return;
+  }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+    camVideo.srcObject = camStream;
+    camModal.classList.add("open");
+  } catch (err) {
+    alert("无法开启实时取景（常见于非 HTTPS 局域网），将为您打开手机原生相机。");
+    document.getElementById("inputCamera").click();
+  }
+});
+document.getElementById("camClose").addEventListener("click", closeLiveCam);
+document.getElementById("camSnap").addEventListener("click", () => {
+  if (camVideo.videoWidth > 0) ingestCanvasSource(camVideo, camVideo.videoWidth, camVideo.videoHeight);
+  closeLiveCam();
+});
+
+// ===================== UI Bindings =====================
+document.getElementById("btnCamera").addEventListener("click", () => document.getElementById("inputCamera").click());
+document.getElementById("btnGallery").addEventListener("click", () => document.getElementById("inputGallery").click());
+document.getElementById("inputCamera").addEventListener("change", handleFileInput);
+document.getElementById("inputGallery").addEventListener("change", handleFileInput);
+
+document.querySelectorAll(".chip").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".chip").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.rawImg = renderPreset(btn.dataset.preset);
+    state.corners = detectFiducials(state.rawImg);
+    runAnalysis();
+  });
+});
+document.getElementById("tabRaw").addEventListener("click", () => {
+  state.viewTab = "raw";
+  document.getElementById("tabRaw").classList.add("active");
+  document.getElementById("tabCal").classList.remove("active");
+  drawActiveCanvas();
+});
+document.getElementById("tabCal").addEventListener("click", () => {
+  state.viewTab = "cal";
+  document.getElementById("tabCal").classList.add("active");
+  document.getElementById("tabRaw").classList.remove("active");
+  drawActiveCanvas();
+});
+document.getElementById("btnToggleCal").addEventListener("click", e => {
+  state.useCal = !state.useCal;
+  e.target.textContent = state.useCal ? "CCM: 开" : "CCM: 关";
+  runAnalysis();
+});
+document.getElementById("btnAutoDetect").addEventListener("click", () => {
+  if (!state.rawImg) return;
+  state.corners = detectFiducials(state.rawImg);
+  runAnalysis();
+});
+document.getElementById("btnCopy").addEventListener("click", async () => {
+  if (!state.lastReport) return;
+  const txt = JSON.stringify(state.lastReport, null, 2);
+  try { await navigator.clipboard.writeText(txt); alert("已复制 JSON 报告到剪贴板！"); }
+  catch { prompt("请复制下方 JSON 报告：", txt); }
+});
+
+// Initial preset boot
+state.rawImg = renderPreset("T40_B80");
+state.corners = detectFiducials(state.rawImg);
+runAnalysis();
+</script>
+</body>
+</html>

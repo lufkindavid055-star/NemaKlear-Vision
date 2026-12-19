@@ -1,0 +1,157 @@
+.status { height: 86rpx; }
+.settings { padding: 18rpx 0 18rpx 16rpx; font-size: 26rpx; color: #CFDCF1; }
+.dot {
+  display: inline-block;
+  width: 13rpx;
+  height: 13rpx;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 12rpx;
+}
+.online, .low, .pass { color: #39D59E; }
+.connecting, .middle, .uncertain { color: #FFB735; }
+.offline, .high, .fail { color: #FF686D; }
+.over, .unknown { color: #9EADCA; }
+.capture .primary { width: 56%; margin-right: 18rpx; }
+.capture .icon { width: 40rpx; height: 40rpx; margin-right: 16rpx; }
+.sample-title { margin: 32rpx 0 16rpx; }
+.presets { white-space: nowrap; width: 100%; }
+.sample {
+  display: inline-flex;
+  vertical-align: top;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 23.8%;
+  min-width: 68px;
+  margin-right: 1.6%;
+  border: 1px solid #263759;
+  border-radius: 16rpx;
+  background: #121C33;
+  height: 112rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.sample:last-child { margin-right: 0; }
+.sample .dot { width: 11rpx; height: 11rpx; margin-right: 9rpx; }
+.scene { font-weight: 400; margin-top: 4rpx; }
+.selected { border-color: #14B8A6; background: #0D343D; }
+.selected .scene { color: #5AE0CF; }
+.decision { padding: 26rpx 24rpx; }
+.gauge { width: 236rpx; height: 185rpx; position: relative; flex-shrink: 0; text-align: center; }
+.spoke {
+  position: absolute;
+  left: 50%;
+  top: 4rpx;
+  margin-left: -4rpx;
+  width: 8rpx;
+  height: 106rpx;
+  transform-origin: center bottom;
+  opacity: 0.33;
+}
+.spoke view { height: 20rpx; border-radius: 4rpx; background: currentColor; }
+.spoke.lit { opacity: 1; }
+.lit view { height: 28rpx; }
+.grade { padding-top: 64rpx; font-size: 42rpx; line-height: 1.35; font-weight: 700; }
+.grade-label { margin-top: 4rpx; }
+.treatment { padding-left: 30rpx; margin-left: 18rpx; border-left: 1px solid #2C3A57; }
+.plan { font-size: 30rpx; font-weight: 600; margin: 9rpx 0 14rpx; }
+.cost { color: #F1F6FF; font-size: 30rpx; margin: 0 8rpx 0 14rpx; font-weight: 600; }
+.uncertain { padding-top: 18rpx; margin-top: 16rpx; border-top: 1px solid #354057; }
+.blocked { background: #321D2D; border-color: #923748; color: #FF8989; }
+.blocked .title { color: #FF747A; }
+.instruction { color: #FFE6E6; margin: 12rpx 0; }
+.reasons { word-break: break-all; margin-top: 12rpx; }
+.metrics { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.metric {
+  width: 48.7%;
+  margin-top: 18rpx;
+  padding: 22rpx;
+  border: 1px solid #263759;
+  border-radius: 20rpx;
+  background: #121C33;
+}
+.icon-label { font-size: 26rpx; color: #D0DDF3; font-weight: 500; }
+.value {
+  font-weight: 600;
+  font-size: 46rpx;
+  line-height: 1.15;
+  margin: 14rpx 0 8rpx;
+  letter-spacing: -1rpx;
+}
+.interval-value { font-size: 37rpx; line-height: 53rpx; }
+.reading { display: flex; text-align: right; font-size: 26rpx; }
+.reading text:first-child { width: 22%; text-align: left; color: #A0B1CD; }
+.reading text:nth-child(2) { width: 40%; }
+.reading text:last-child { width: 38%; }
+.reading.muted { margin-top: 11rpx; font-size: 24rpx; }
+.ccm { font-size: 26rpx; }
+.ccm switch { margin-left: 6rpx; transform-origin: center right; transform: scale(.83); }
+.segmented { background: #0B1326; border-radius: 14rpx; padding: 6rpx; margin: 20rpx 0; }
+.segmented button { color: #A0B1CD; height: 62rpx; font-size: 26rpx; border-radius: 10rpx; }
+.segmented .current { background: #213450; color: #F1F6FF; font-weight: 600; }
+.plot { position: relative; height: 132rpx; margin: 30rpx 12rpx 68rpx; }
+.band, .threshold { position: absolute; top: 0; bottom: 0; }
+.green { left: 0; width: 6.25%; background: rgba(20,184,166,.27); border-radius: 10rpx 0 0 10rpx; }
+.amber { left: 6.25%; width: 43.75%; background: rgba(245,158,11,.21); }
+.red { left: 50%; width: 50%; background: rgba(239,68,68,.19); border-radius: 0 10rpx 10rpx 0; }
+.threshold { border-left: 1px dashed #E0BF87; }
+.first { left: 6.25%; }
+.second { left: 50%; }
+.track { position: absolute; width: 100%; height: 12rpx; }
+.fixed { color: #A1AEC5; top: 28rpx; }
+.eiv { color: #29D2BE; top: 92rpx; }
+.bar { position: absolute; height: 100%; border-radius: 6rpx; background: currentColor; }
+.point, .marker { width: 20rpx; height: 20rpx; background: #FFF; border-radius: 50%; border: 2px solid #121C33; }
+.point { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.axis { position: absolute; width: 100%; top: 100%; color: #A0B1CD; }
+.axis text { position: absolute; transform: translateX(-50%); top: 8rpx; }
+.axis .end { right: 0; transform: translateX(25%); }
+.legend { font-size: 26rpx; margin-top: 12rpx; }
+.legend .number { color: #E4EEFF; }
+.key { background: currentColor; height: 10rpx; width: 30rpx; border-radius: 6rpx; margin-right: 14rpx; }
+.marker { margin: 0 19rpx 0 5rpx; }
+.badges { display: flex; margin-top: 24rpx; }
+.badge { flex: 1; text-align: center; font-size: 26rpx; font-weight: 600; }
+.badge + .badge { border-left: 1px solid #263759; }
+.badge .dot { width: 10rpx; height: 10rpx; margin-right: 8rpx; vertical-align: middle; }
+.badge .small { margin-top: 6rpx; font-weight: 400; }
+.swatch-row { display: flex; align-items: center; margin-top: 20rpx; font-size: 26rpx; }
+.swatch-row.small { font-size: 24rpx; }
+.swatch-row > text, .swatch-row > view { width: 20%; text-align: center; }
+.swatch-row text:first-child { text-align: left; }
+.swatch-row text:last-child { text-align: right; }
+.swatch { width: 76rpx; height: 42rpx; border-radius: 8rpx; margin: auto; }
+.bridge { padding-top: 14rpx; }
+.code { margin-top: 12rpx; padding: 20rpx; background: #0B1120; border-radius: 10rpx; color: #C1DAED; line-height: 1.7; }
+.backdrop {
+  position: fixed;
+  z-index: 20;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3,8,19,.82);
+}
+.dialog { width: 90%; margin: 0; padding: 30rpx; max-height: 90vh; overflow-y: auto; }
+.dialog input {
+  display: block;
+  width: 100%;
+  background: #0B1120;
+  border: 1px solid #364F73;
+  height: 88rpx;
+  padding: 0 18rpx;
+  margin: 18rpx 0;
+  border-radius: 12rpx;
+}
+.dialog button.test { justify-content: flex-start; margin: 6rpx 0; }
+.dialog-actions { margin-top: 28rpx; }
+.dialog-actions .primary { margin-left: 18rpx; }
+@media (max-width: 374px) {
+  .sample, .settings, .icon-label, .reading, .reading.muted, .swatch-row.small { font-size: 12px; }
+  .sample .dot { margin-right: 4rpx; }
+  .metric { padding: 18rpx; }
+}

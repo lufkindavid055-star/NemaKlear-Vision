@@ -1,0 +1,86 @@
+page {
+  min-height: 100%;
+  background: #0B1120;
+  color: #F1F6FF;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 28rpx;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+view, scroll-view, button, input, image { box-sizing: border-box; }
+.screen {
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 0 30rpx 44rpx;
+}
+.row, .between, .action, .title, .icon-label {
+  display: flex;
+  align-items: center;
+}
+.between { justify-content: space-between; }
+.grow { flex: 1; min-width: 0; }
+.muted { color: #A0B1CD; }
+.small { font-size: 24rpx; }
+.accent { color: #39D5C1; }
+.number { font-variant-numeric: tabular-nums; font-family: "Helvetica Neue", Arial, sans-serif; }
+.mono { font-family: Menlo, Consolas, monospace; word-break: break-all; }
+.panel {
+  margin-top: 22rpx;
+  padding: 26rpx;
+  background: #121C33;
+  border: 1px solid #263759;
+  border-radius: 24rpx;
+}
+.title {
+  font-size: 30rpx;
+  font-weight: 600;
+  letter-spacing: 0.3rpx;
+}
+.icon { width: 36rpx; height: 36rpx; flex-shrink: 0; margin-right: 12rpx; }
+.mini-icon { width: 30rpx; height: 30rpx; margin-right: 9rpx; flex-shrink: 0; }
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  width: auto;
+  min-width: 0;
+  line-height: 1.45;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+button::after { border: none; }
+.button-hover { opacity: 0.72; background-color: transparent; }
+button.action {
+  height: 94rpx;
+  border-radius: 18rpx;
+  background: #192743;
+  border: 1px solid #304469;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+button.primary { background: #14B8A6; color: #03232C; border-color: #14B8A6; }
+button.short { font-size: 26rpx; height: 78rpx; padding: 0 24rpx; border-radius: 14rpx; }
+button.link { color: #39D5C1; padding: 12rpx 0; font-size: 26rpx; }
+.error { color: #FF8989; word-break: break-all; }
+.notice { padding: 24rpx 0 0; font-size: 26rpx; line-height: 1.7; }
+.preview { position: relative; overflow: hidden; border-radius: 12rpx; background: #0B1120; }
+.photo { display: block; width: 100%; height: auto; }
+.expand {
+  position: absolute;
+  right: 14rpx;
+  bottom: 14rpx;
+  display: flex;
+  padding: 12rpx;
+  border-radius: 10rpx;
+  background: rgba(11,17,32,0.82);
+}
+.expand image { width: 32rpx; height: 32rpx; }
+.rule { height: 1px; background: #263759; margin: 24rpx 0; }
+@media (max-width: 374px) {
+  .small { font-size: 12px; }
+}

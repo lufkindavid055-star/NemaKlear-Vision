@@ -1,0 +1,34 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/card/card"
+  ],
+  "window": {
+    "navigationBarTitleText": "NemaKlear-Vision",
+    "navigationBarBackgroundColor": "#0B1120",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#0B1120",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#8597B4",
+    "selectedColor": "#14B8A6",
+    "backgroundColor": "#101A2F",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "田间检测",
+        "iconPath": "assets/scan.png",
+        "selectedIconPath": "assets/scan-active.png"
+      },
+      {
+        "pagePath": "pages/card/card",
+        "text": "校准卡",
+        "iconPath": "assets/card.png",
+        "selectedIconPath": "assets/card-active.png"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json"
+}

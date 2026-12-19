@@ -1,0 +1,11 @@
+{
+  "name": "NemaKlear-Vision 移动检测端",
+  "short_name": "NemaKlear",
+  "description": "NKU-China 2026 上游手机读色校准、自动质控与 EIV 线虫密度预警系统",
+  "start_url": "./mobile.html",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "orientation": "portrait",
+  "icons": []
+}

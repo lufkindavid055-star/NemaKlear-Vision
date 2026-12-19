@@ -1,0 +1,4 @@
+.heading { margin-bottom: 22rpx; }
+.download { margin-top: 24rpx; }
+.body { font-size: 27rpx; color: #B6C6DF; line-height: 1.8; margin-top: 14rpx; }
+.guide .icon { margin-right: 16rpx; }

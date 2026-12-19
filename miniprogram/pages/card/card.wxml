@@ -1,0 +1,38 @@
+<view class="screen">
+  <view class="panel card-panel">
+    <view class="between heading">
+      <view class="title">可打印校准卡</view>
+      <text class="small muted">PNG 原图</text>
+    </view>
+    <block wx:if="{{path}}">
+      <view class="preview" bindtap="enlarge">
+        <image class="photo" mode="widthFix" src="{{path}}" binderror="imageError"/>
+        <view class="expand"><image src="/assets/expand.png"/></view>
+      </view>
+      <button class="action primary download" bindtap="save" disabled="{{saving}}">
+        <image class="icon" src="/assets/save.png"/>保存到相册打印
+      </button>
+    </block>
+    <block wx:elif="{{error}}">
+      <view class="error small">{{error}}</view>
+      <view class="between">
+        <button class="link" bindtap="goToService">返回检测页设置地址</button>
+        <button class="link" bindtap="loadCard">重新下载</button>
+      </view>
+    </block>
+  </view>
+
+  <view class="panel guide">
+    <view class="title"><image class="icon" src="/assets/guide.png"/>四角定位</view>
+    <view class="body">打印时保留四角定位码。将卡片平放，镜头正对卡面，让四个角完整入镜，便于程序校正透视并定位读色区域。</view>
+    <view class="rule"></view>
+    <view class="title"><image class="icon" src="/assets/flash.png"/>光照与曝光</view>
+    <view class="body">关闭闪光灯，避开直射光、反光和手部阴影。在“原图 + 四角锁定”中核对四角。出现过曝或质控阻断时，调整光照后重拍。</view>
+    <view class="rule"></view>
+    <view class="title"><image class="icon" src="/assets/color.png"/>六色块与 CCM 校准</view>
+    <view class="body">后端以六个标准色块为参照，分通道校正 RGB 偏色，降低局部过曝对读色的影响。已经饱和的通道会丢失细节，需要重拍。切换 CCM 开关可对同一张图重新分析。</view>
+    <view class="rule"></view>
+    <view class="title"><image class="icon" src="/assets/terminal.png"/>对接 2026 bridge.py</view>
+    <view class="body">在检测页底部复制命令，粘贴到包含 bridge.py 的项目终端。命令使用后端给出的 x3、x18 和协议 ID，保留质控标记。手动核对时注意区分 A480 原值和页面显示的 mAU。</view>
+  </view>
+</view>

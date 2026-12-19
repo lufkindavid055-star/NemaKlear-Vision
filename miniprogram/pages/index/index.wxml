@@ -1,0 +1,186 @@
+<view class="screen">
+  <view class="between status">
+    <view class="row small muted">
+      <view class="dot {{state}}"></view>
+      {{state === 'online' ? '服务已连接' : state === 'offline' ? '服务未连接' : '正在连接服务'}}
+    </view>
+    <button class="settings" bindtap="openSettings">
+      <image class="mini-icon" src="/assets/gear.png"/>服务地址
+    </button>
+  </view>
+
+  <view class="row capture">
+    <button class="action primary" data-type="camera" bindtap="choosePhoto">
+      <image class="icon" src="/assets/camera.png"/>拍摄检测卡
+    </button>
+    <button class="action grow" data-type="album" bindtap="choosePhoto">
+      <image class="icon" src="/assets/album.png"/>相册选图
+    </button>
+  </view>
+  <view wx:if="{{error}}" class="panel">
+    <view class="error small">{{error}}</view>
+    <view class="between">
+      <button class="link" bindtap="openSettings">修改服务地址</button>
+      <button class="link" bindtap="connect">重新连接并分析</button>
+    </view>
+  </view>
+
+  <block wx:if="{{presets.length}}">
+    <view class="between sample-title">
+      <text class="title">2026 内置样本</text>
+      <text class="small muted mono">{{sourceLabel}}</text>
+    </view>
+    <scroll-view class="presets" scroll-x enhanced show-scrollbar="{{false}}">
+      <view wx:for="{{presets}}" wx:key="id" id="{{item.id}}"
+        class="sample {{selectedId === item.id ? 'selected' : ''}}"
+        data-id="{{item.id}}" bindtap="choosePreset" aria-role="button" aria-label="{{item.subtitle}}">
+        <view class="row"><view class="dot {{item.tone}}"></view>{{item.name}}</view>
+        <view class="muted small scene">{{item.scene}}</view>
+      </view>
+    </scroll-view>
+  </block>
+
+  <block wx:if="{{report}}">
+    <view wx:if="{{report.blocked}}" class="panel blocked">
+      <view class="title"><image class="icon" src="/assets/warning.png"/>质控阻断 · {{report.saturated ? '闪光过曝' : '检测未通过'}}</view>
+      <view class="instruction">{{report.saturated ? '请关闭闪光灯，避开反光后重新拍摄。' : '请将检测卡平放，确保四角清晰完整后重拍。'}}</view>
+      <view class="small mono">{{report.saturated ? '--saturated' : '--qc-failed'}}</view>
+      <view wx:if="{{report.reasons}}" class="small reasons">{{report.reasons}}</view>
+    </view>
+    <block wx:else>
+      <view class="panel decision">
+        <view class="row">
+          <view class="gauge {{report.tier}}">
+            <view wx:for="{{report.ticks}}" wx:key="angle" class="spoke {{item.tone}} {{item.active ? 'lit' : ''}}"
+              style="transform: rotate({{item.angle}}deg);"><view></view></view>
+            <view class="grade">{{report.grade}}</view>
+            <view class="grade-label small muted">风险等级</view>
+          </view>
+          <view class="grow treatment">
+            <view class="small muted">推荐防治方案</view>
+            <view class="plan">{{report.plan}}</view>
+            <view class="small muted">成本<text class="cost number">{{report.cost}}</text> EUR/ha</view>
+          </view>
+        </view>
+        <view wx:if="{{report.uncertain}}" class="uncertain small">EIV 区间跨过风险阈值{{report.grades ? '（' + report.grades + '）' : ''}}，建议复测。</view>
+      </view>
+
+      <view class="metrics">
+        <view class="metric">
+          <view class="icon-label"><image class="mini-icon" src="/assets/density.png"/>南方根结线虫 Mi</view>
+          <view class="value number">{{report.density}}</view>
+          <view class="muted small">{{report.densityUnit}}</view>
+        </view>
+        <view class="metric">
+          <view class="icon-label"><image class="mini-icon" src="/assets/range.png"/>EIV 95% 区间</view>
+          <view class="value interval-value accent number">{{report.eiv}}</view>
+          <view class="muted small">上游方差占比 {{report.share}}%</view>
+        </view>
+        <view class="metric">
+          <view class="icon-label"><image class="mini-icon" src="/assets/light.png"/>等效 A480</view>
+          <view class="reading small muted"><text>通道</text><text>mAU</text><text>CIE Δb*</text></view>
+          <view class="reading number"><text>3</text><text>{{report.x3}}</text><text>{{report.b3}}</text></view>
+          <view class="reading number"><text>18</text><text>{{report.x18}}</text><text>{{report.b18}}</text></view>
+        </view>
+        <view class="metric">
+          <view class="icon-label"><image class="mini-icon" src="/assets/color.png"/>色卡残差 ΔE</view>
+          <view class="value number">{{report.residual}}</view>
+          <view class="muted small">2026 Fixed-x 95%</view>
+          <view class="small number">{{report.fixed}}</view>
+        </view>
+      </view>
+    </block>
+
+    <view class="panel">
+      <view class="between">
+        <view class="title">影像对比</view>
+        <label class="row ccm">CCM 色彩校准<switch color="#14B8A6" checked="{{useCcm}}" disabled="{{busy}}" bindchange="changeCcm"/></label>
+      </view>
+      <view class="row segmented">
+        <button class="grow {{imageIndex === 0 ? 'current' : ''}}" data-index="0" bindtap="switchImage">原图 + 四角锁定</button>
+        <button class="grow {{imageIndex === 1 ? 'current' : ''}}" data-index="1" bindtap="switchImage">CCM 色彩还原</button>
+      </view>
+      <view wx:if="{{paths[imageIndex]}}" class="preview" bindtap="enlarge">
+        <image class="photo" mode="widthFix" src="{{paths[imageIndex]}}" binderror="imageError"/>
+        <view class="expand"><image src="/assets/expand.png"/></view>
+      </view>
+      <view wx:elif="{{!previewError}}" class="muted small">服务未返回此预览图。</view>
+      <view wx:if="{{previewError}}" class="small error">{{previewError}}</view>
+      <view wx:if="{{!useCcm}}" class="notice small muted">CCM 已关闭，当前检测采用原始读色。</view>
+    </view>
+
+    <view wx:if="{{!report.blocked}}" class="panel">
+      <view class="between">
+        <view class="title">95% 区间对比</view>
+        <view class="small muted">Mi · {{report.densityUnit}}</view>
+      </view>
+      <view class="plot">
+        <view class="band green"></view><view class="band amber"></view><view class="band red"></view>
+        <view class="threshold first"></view><view class="threshold second"></view>
+        <view wx:for="{{report.intervals}}" wx:key="key" class="track {{item.key}}">
+          <view class="bar" style="left:{{item.left}}%;width:{{item.width}}%;"></view>
+          <view class="point" style="left:{{report.point}}%;"></view>
+        </view>
+        <view class="axis small number">
+          <text>0</text><text class="first">10</text><text class="second">80</text><text class="end">160</text>
+        </view>
+      </view>
+      <view wx:for="{{report.intervals}}" wx:key="key" class="between legend {{item.key}}">
+        <view class="row"><view class="key"></view>{{item.name}}</view>
+        <view class="number">{{item.text}}</view>
+      </view>
+      <view class="between legend"><view class="row"><view class="marker"></view>Mi 点估计</view><text class="number">{{report.density}}</text></view>
+      <view wx:if="{{report.clipped}}" class="small muted">超出 0–160 的部分在图中截断，完整数值见上表。</view>
+    </view>
+
+    <view class="panel">
+      <view class="title">自动质控</view>
+      <view class="badges">
+        <view wx:for="{{report.badges}}" wx:key="name" class="badge">
+          <view class="{{item.tone}}"><view class="dot"></view>{{item.status}}</view>
+          <view class="small muted">{{item.name}}</view>
+        </view>
+      </view>
+      <view wx:if="{{!report.blocked && report.reasons}}" class="small muted reasons">{{report.reasons}}</view>
+      <block wx:if="{{report.swatches.length}}">
+        <view class="rule"></view>
+        <view class="title">通道色块对比</view>
+        <view class="swatch-row muted small">
+          <text>通道</text><text>原始</text><text>校准后</text><text>Δb*</text><text>mAU</text>
+        </view>
+        <view wx:for="{{report.swatches}}" wx:key="channel" class="swatch-row number">
+          <text>{{item.name}}</text>
+          <view><view class="swatch" style="background-color:{{item.raw}};"></view></view>
+          <view><view class="swatch" style="background-color:{{item.cal}};"></view></view>
+          <text>{{item.delta}}</text><text>{{item.a480}}</text>
+        </view>
+      </block>
+    </view>
+
+    <view wx:if="{{report.cli}}" class="panel bridge">
+      <view class="between">
+        <view class="title">bridge.py 命令</view>
+        <button class="link" bindtap="copyCommand"><image class="mini-icon" src="/assets/copy.png"/>复制命令</button>
+      </view>
+      <view class="code mono small"><text user-select>{{report.cli}}</text></view>
+    </view>
+  </block>
+</view>
+
+<view wx:if="{{settingsOpen}}" class="backdrop">
+  <view class="panel dialog">
+    <view class="between">
+      <view class="title">服务地址</view>
+      <button class="link" bindtap="resetAddress">恢复默认</button>
+    </view>
+    <input value="{{draft}}" bindinput="editAddress" maxlength="250" adjust-position placeholder="http://192.168.1.10:8766" confirm-type="done"/>
+    <view class="muted small">开发者工具可用 127.0.0.1。真机请连接同一网络，填写电脑的局域网 IP 和端口。</view>
+    <button class="link test" bindtap="testConnection">测试连接</button>
+    <view wx:if="{{testStatus}}" class="small accent">{{testStatus}}</view>
+    <view wx:if="{{testError}}" class="small error">{{testError}}</view>
+    <view class="row dialog-actions">
+      <button class="action short grow" bindtap="closeSettings">取消</button>
+      <button class="action short primary grow" bindtap="saveAddress">保存并连接</button>
+    </view>
+  </view>
+</view>
