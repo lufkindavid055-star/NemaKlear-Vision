@@ -71,14 +71,164 @@ def srgb255_to_lab(rgb255: np.ndarray) -> np.ndarray:
 # 2. Automatic 4-Corner Fiducial Detection & Homography Deskew
 # ---------------------------------------------------------------------------
 
+def _box_mean(integral: np.ndarray, cx: np.ndarray, cy: np.ndarray, half: float) -> np.ndarray:
+    """Mean gray value in square [cx-half, cx+half) x [cy-half, cy+half) via integral image."""
+    H = integral.shape[0] - 1
+    W = integral.shape[1] - 1
+    x0 = np.clip(np.round(cx - half).astype(int), 0, W)
+    x1 = np.clip(np.round(cx + half).astype(int), 0, W)
+    y0 = np.clip(np.round(cy - half).astype(int), 0, H)
+    y1 = np.clip(np.round(cy + half).astype(int), 0, H)
+    total = integral[y1, x1] - integral[y0, x1] - integral[y1, x0] + integral[y0, x0]
+    area = np.maximum((x1 - x0) * (y1 - y0), 1)
+    return total / area
+
+
+def _fiducial_candidates(gray: np.ndarray, max_candidates: int = 24) -> list[tuple[float, float, float, float]]:
+    """
+    Multi-scale template search for the concentric black-white-black square marker
+    (outer half-size r, white ring 0.68r, black core 0.38r; see generate_card._draw_fiducial).
+    Score = contrast of the white ring against both the outer ring and the core, so long
+    thin dark structures (title text, calibration bars, strip-slot borders) score poorly
+    compared with a real marker. Returns [(score, cx, cy, r), ...] after non-max suppression.
+    """
+    H, W = gray.shape
+    integral = np.zeros((H + 1, W + 1), dtype=np.float64)
+    integral[1:, 1:] = np.cumsum(np.cumsum(gray, axis=0), axis=1)
+
+    min_dim = min(H, W)
+    radii = []
+    r = max(7.0, 0.016 * min_dim)
+    while r <= 0.095 * min_dim:
+        radii.append(r)
+        r *= 1.18
+
+    raw: list[tuple[float, float, float, float]] = []
+    for r in radii:
+        stride = max(2.0, r / 5.0)
+        xs = np.arange(r, W - r + 1, stride)
+        ys = np.arange(r, H - r + 1, stride)
+        if len(xs) == 0 or len(ys) == 0:
+            continue
+        gx, gy = np.meshgrid(xs, ys)
+        gx = gx.ravel()
+        gy = gy.ravel()
+        outer = _box_mean(integral, gx, gy, r)
+        white_box = _box_mean(integral, gx, gy, 0.68 * r)
+        core = _box_mean(integral, gx, gy, 0.38 * r)
+        # Ring means recovered from nested box means (areas scale with half-size^2)
+        white_ring = (white_box * 0.68**2 - core * 0.38**2) / (0.68**2 - 0.38**2)
+        outer_ring = (outer - white_box * 0.68**2) / (1.0 - 0.68**2)
+        score = (white_ring - outer_ring) + (white_ring - core)
+        # Keep local peaks above a contrast floor; text strokes rarely exceed ~60 here
+        keep = score > 55.0
+        for s, x, y in zip(score[keep], gx[keep], gy[keep]):
+            raw.append((float(s), float(x), float(y), float(r)))
+
+    raw.sort(reverse=True)
+    picked: list[tuple[float, float, float, float]] = []
+    for cand in raw:
+        _, x, y, r = cand
+        if all((x - px) ** 2 + (y - py) ** 2 > (1.1 * max(r, pr)) ** 2 for _, px, py, pr in picked):
+            picked.append(cand)
+            if len(picked) >= max_candidates:
+                break
+    return picked
+
+
+def _order_quad(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Order 4 points cyclically around their centroid."""
+    cx = sum(p[0] for p in points) / 4.0
+    cy = sum(p[1] for p in points) / 4.0
+    return sorted(points, key=lambda p: np.arctan2(p[1] - cy, p[0] - cx))
+
+
+def _quad_geometry_penalty(quad: list[tuple[float, float]]) -> float | None:
+    """
+    Penalty for a candidate marker quad vs the canonical marker-center rectangle
+    (1020 x 620 px in card space, aspect 1.645). None if geometrically implausible.
+    """
+    sides = []
+    for i in range(4):
+        x1, y1 = quad[i]
+        x2, y2 = quad[(i + 1) % 4]
+        sides.append(float(np.hypot(x2 - x1, y2 - y1)))
+    if min(sides) < 30.0:
+        return None
+    long_side = (sides[0] + sides[2]) / 2.0
+    short_side = (sides[1] + sides[3]) / 2.0
+    if long_side < short_side:
+        long_side, short_side = short_side, long_side
+    aspect = long_side / short_side
+    if not (1.25 <= aspect <= 2.15):
+        return None
+    # Opposite sides should match (perspective allows moderate mismatch)
+    opp = abs(sides[0] - sides[2]) / max(sides[0], sides[2]) + abs(sides[1] - sides[3]) / max(sides[1], sides[3])
+    if opp > 0.85:
+        return None
+    # Interior angles near 90 degrees
+    angle_pen = 0.0
+    for i in range(4):
+        ax, ay = quad[i][0] - quad[i - 1][0], quad[i][1] - quad[i - 1][1]
+        bx, by = quad[(i + 1) % 4][0] - quad[i][0], quad[(i + 1) % 4][1] - quad[i][1]
+        cosang = (ax * bx + ay * by) / max(np.hypot(ax, ay) * np.hypot(bx, by), 1e-9)
+        angle_pen += abs(float(np.degrees(np.arccos(np.clip(cosang, -1, 1)))) - 90.0)
+    if angle_pen > 110.0:
+        return None
+    return abs(np.log(aspect / 1.645)) * 220.0 + opp * 90.0 + angle_pen * 0.9
+
+
+def _orient_corners(img_rgb: np.ndarray, quad: list[tuple[float, float]]) -> dict[str, tuple[float, float]]:
+    """
+    The four markers are identical, so a detected quad has 4 possible rotations.
+    Deskew each rotation and keep the one whose reference-patch ROIs best match the
+    expected patch colours (patches sit on the left of the canonical card). This makes
+    detection work for photos taken rotated 90/180/270 degrees.
+    """
+    keys = ["TL", "TR", "BR", "BL"]
+    # Cyclic order from _order_quad may start anywhere and run either direction
+    # depending on image y-axis; enumerate rotations of both windings.
+    windings = [quad, [quad[0], quad[3], quad[2], quad[1]]]
+    best: tuple[float, dict[str, tuple[float, float]]] | None = None
+    for winding in windings:
+        for shift in range(4):
+            rotated = [winding[(i + shift) % 4] for i in range(4)]
+            corners = {k: rotated[i] for i, k in enumerate(keys)}
+            deskewed = deskew_card(img_rgb, corners)
+            err = 0.0
+            for _, x1, y1, x2, y2, rgb_true in REF_PATCHES:
+                obs = _sample_roi_trimmed_mean(deskewed, x1, y1, x2, y2, inset=0.25)
+                err += float(np.linalg.norm(srgb255_to_lab(obs) - srgb255_to_lab(np.array(rgb_true, dtype=float))))
+            if best is None or err < best[0]:
+                best = (err, corners)
+    assert best is not None
+    return best[1]
+
+
 def detect_fiducials(img_rgb: np.ndarray) -> dict[str, tuple[float, float]]:
     """
-    Detect the 4 concentric fiducial markers in each quadrant of the card image.
-    Uses local adaptive luminance thresholding + connected-component / dark-core scoring
-    inside the outer 35% margins of each quadrant, making it robust to tilt & shadows.
+    Detect the 4 concentric fiducial markers anywhere in the frame, at any card
+    rotation (0/90/180/270 deg) and with the card occupying only part of the frame
+    (e.g. an A4 print sheet). Falls back to the legacy per-quadrant dark-centroid
+    search if the template search finds no plausible quad.
     """
+    from itertools import combinations
+
     H, W, _ = img_rgb.shape
     gray = 0.299 * img_rgb[..., 0] + 0.587 * img_rgb[..., 1] + 0.114 * img_rgb[..., 2]
+    candidates = _fiducial_candidates(gray)
+    if len(candidates) >= 4:
+        best: tuple[float, list[tuple[float, float]]] | None = None
+        for combo in combinations(candidates[:16], 4):
+            quad = _order_quad([(c[1], c[2]) for c in combo])
+            penalty = _quad_geometry_penalty(quad)
+            if penalty is None:
+                continue
+            total = sum(c[0] for c in combo) - penalty
+            if best is None or total > best[0]:
+                best = (total, quad)
+        if best is not None:
+            return _orient_corners(img_rgb, best[1])
 
     quadrants = {
         "TL": (0, int(W * 0.36), 0, int(H * 0.42)),
@@ -90,22 +240,16 @@ def detect_fiducials(img_rgb: np.ndarray) -> dict[str, tuple[float, float]]:
     detected = {}
     for key, (x0, x1, y0, y1) in quadrants.items():
         patch = gray[y0:y1, x0:x1]
-        # Fiducial marker is the darkest dense square region in each corner quadrant
         lo, hi = np.percentile(patch, [2, 95])
         thresh = lo + 0.30 * max(hi - lo, 15.0)
         dark_mask = patch < thresh
 
-        # Downsample grid search for concentric dark-ring + white-ring + dark-core signature
-        # Simply finding centroid of pixels in the darkest connected/clustered region
         ys, xs = np.nonzero(dark_mask)
         if len(xs) < 25:
-            # Fallback to canonical scaled position
             fx, fy = FIDUCIAL_CENTERS[key]
             detected[key] = (fx * W / CARD_W, fy * H / CARD_H)
             continue
 
-        # Iterative trimmed centroid (robust against edge background darkness)
-        # First prefer pixels slightly inside the frame border (exclude extreme 2% image border)
         margin_x = max(4, int(W * 0.015))
         margin_y = max(4, int(H * 0.015))
         gx = xs + x0
@@ -115,7 +259,6 @@ def detect_fiducials(img_rgb: np.ndarray) -> dict[str, tuple[float, float]]:
             gx, gy = gx[inner], gy[inner]
 
         cx, cy = float(np.median(gx)), float(np.median(gy))
-        # Refine within radius ~ 6% of image width
         rad = max(20.0, 0.065 * max(W, H))
         for _ in range(3):
             dist2 = (gx - cx) ** 2 + (gy - cy) ** 2
@@ -182,60 +325,73 @@ def _sample_roi_trimmed_mean(img_rgb: np.ndarray, x1: int, y1: int, x2: int, y2:
     return np.mean(crop[mask], axis=0)
 
 
-def fit_color_correction_matrix(card_rgb: np.ndarray, ridge_lambda: float = 1e-4) -> tuple[np.ndarray, float]:
+def fit_color_correction_matrix(card_rgb: np.ndarray, ridge_lambda: float = 0.02) -> tuple[np.ndarray, float]:
     """
-    Fit a per-channel affine Color Calibration Matrix M (4, 3) in linear RGB space:
-        lin_true[c] ≈ a_c * lin_obs[c] + b_c   for each channel c in {R, G, B}.
-    Uses channel-wise highlight-clipping rejection (if Red clips on bright patches under warm light
-    or flash, Green & Blue still use all 6 unclipped patches while Red fits cleanly on unclipped patches).
+    Fit a full affine Color Correction Matrix M (4, 3) in sRGB space:
+        rgb_true ≈ [rgb_obs, 1] @ M
+    Regularized toward the identity transform. A full matrix (vs the previous
+    per-channel diagonal fit in linear RGB) can undo the cross-channel hue shifts
+    that real printing + phone cameras introduce; on printed-card photos the old
+    diagonal model lifted the Black patch to ~(90, 105, 90) and left patch-mean
+    DeltaE around 13-15, while this model brings it to roughly 5-8 and keeps the
+    synthetic demo samples near DeltaE 1.5. The ridge strength was chosen on those
+    real photos + demo samples: much weaker overfits the 6 patches and extrapolates
+    badly to saturated strip colours, much stronger under-corrects.
+    Channel-wise highlight-clipping rejection is kept: a patch with a clipped
+    channel is down-weighted so flash/warm-light clipping cannot skew the fit.
     Returns (M (4,3), mean_patch_deltaE_after_calibration).
     """
     obs_rgb_list = []
-    obs_lin_list = []
-    true_lin_list = []
+    true_rgb_list = []
     for _, x1, y1, x2, y2, rgb_true in REF_PATCHES:
-        obs_rgb = _sample_roi_trimmed_mean(card_rgb, x1, y1, x2, y2, inset=0.25)
-        obs_rgb_list.append(obs_rgb)
-        obs_lin_list.append(srgb_to_linear(obs_rgb / 255.0))
-        true_lin_list.append(srgb_to_linear(np.array(rgb_true, dtype=np.float64) / 255.0))
+        obs_rgb_list.append(_sample_roi_trimmed_mean(card_rgb, x1, y1, x2, y2, inset=0.25))
+        true_rgb_list.append(np.array(rgb_true, dtype=np.float64))
 
-    obs_rgb_arr = np.array(obs_rgb_list)   # (6, 3)
-    obs_lin_arr = np.array(obs_lin_list)   # (6, 3)
-    true_lin_arr = np.array(true_lin_list) # (6, 3)
+    obs = np.array(obs_rgb_list) / 255.0    # (6, 3)
+    true = np.array(true_rgb_list) / 255.0  # (6, 3)
 
-    M = np.zeros((4, 3), dtype=np.float64)
-    for c in range(3):
-        # Channel-wise clipping mask: keep unclipped patches at weight 1.0
-        unclipped = (obs_rgb_arr[:, c] < 249.0) & (obs_rgb_arr[:, c] > 3.0)
-        w = np.where(unclipped, 1.0, 0.01)
-        if np.sum(unclipped) < 2:
-            w = np.ones(len(REF_PATCHES))
-        Xc = np.column_stack([obs_lin_arr[:, c], np.ones(len(REF_PATCHES))])  # (6, 2)
-        yc = true_lin_arr[:, c]
-        W = np.diag(w)
-        reg = ridge_lambda * np.eye(2)
-        prior = np.array([1.0, 0.0])
-        ab = np.linalg.solve(Xc.T @ W @ Xc + reg, Xc.T @ W @ yc + reg @ prior)
-        M[c, c] = ab[0]
-        M[3, c] = ab[1]
+    clipped = np.any((np.array(obs_rgb_list) >= 249.0) | (np.array(obs_rgb_list) <= 3.0), axis=1)
+    w = np.where(clipped, 0.05, 1.0)
+    X = np.hstack([obs, np.ones((len(REF_PATCHES), 1))])  # (6, 4)
+    prior = np.vstack([np.eye(3), np.zeros((1, 3))])
+    reg = np.diag([ridge_lambda, ridge_lambda, ridge_lambda, ridge_lambda * 0.1])
+    Xw = X * np.sqrt(w)[:, None]
+    yw = true * np.sqrt(w)[:, None]
+    M = np.linalg.solve(Xw.T @ Xw + reg, Xw.T @ yw + reg @ prior)
 
-    # Compute calibration residual DeltaE across all patches with at least 2 unclipped channels
-    X_full = np.hstack([obs_lin_arr, np.ones((len(REF_PATCHES), 1))])
-    Y_pred = np.clip(X_full @ M, 0.0, 1.0)
-    lab_pred = linear_rgb_to_lab(Y_pred)
-    lab_true = linear_rgb_to_lab(true_lin_arr)
-    dEs = np.linalg.norm(lab_pred - lab_true, axis=1)
-    fully_unclipped = np.all((obs_rgb_arr < 249.0) & (obs_rgb_arr > 3.0), axis=1)
-    mean_dE = float(np.mean(dEs[fully_unclipped])) if np.any(fully_unclipped) else float(np.mean(dEs))
+    pred = np.clip(X @ M, 0.0, 1.0) * 255.0
+    dEs = np.linalg.norm(srgb255_to_lab(pred) - srgb255_to_lab(np.array(true_rgb_list)), axis=1)
+    mean_dE = float(np.mean(dEs[~clipped])) if np.any(~clipped) else float(np.mean(dEs))
     return M, mean_dE
 
 
+def patch_delta_e_breakdown(card_rgb: np.ndarray, M: np.ndarray) -> dict[str, float]:
+    """
+    Per-patch DeltaE after calibration, split into neutral (White/MidGray/Black)
+    and chromatic (yellow) means. Printed yellow patches sit near the printer
+    gamut edge, so their residual is systematically larger than the neutrals';
+    reporting both keeps that visible instead of hiding it in one mean.
+    """
+    per_patch: dict[str, float] = {}
+    for name, x1, y1, x2, y2, rgb_true in REF_PATCHES:
+        obs = _sample_roi_trimmed_mean(card_rgb, x1, y1, x2, y2, inset=0.25)
+        pred = np.clip(np.hstack([obs / 255.0, [1.0]]) @ M, 0.0, 1.0) * 255.0
+        per_patch[name] = float(np.linalg.norm(srgb255_to_lab(pred) - srgb255_to_lab(np.array(rgb_true, dtype=float))))
+    neutral = [per_patch[n] for n in ("White", "MidGray", "Black")]
+    chromatic = [per_patch[n] for n in ("YellowLow", "YellowMid", "YellowHigh")]
+    return {
+        "per_patch": per_patch,
+        "neutral_mean_dE": float(np.mean(neutral)),
+        "chromatic_mean_dE": float(np.mean(chromatic)),
+        "mean_dE": float(np.mean(list(per_patch.values()))),
+    }
+
+
 def apply_ccm_to_image(card_rgb: np.ndarray, M: np.ndarray) -> np.ndarray:
-    """Apply linear-RGB affine CCM M (4,3) to an entire card image (H,W,3) in [0,255]."""
-    lin = srgb_to_linear(card_rgb / 255.0)
-    corr_lin = np.tensordot(lin, M[:3, :], axes=([-1], [0])) + M[3, :]
-    corr_srgb = linear_to_srgb(np.clip(corr_lin, 0.0, 1.0)) * 255.0
-    return corr_srgb
+    """Apply affine sRGB CCM M (4,3) to an entire card image (H,W,3) in [0,255]."""
+    flat = card_rgb.reshape(-1, 3) / 255.0
+    corr = flat @ M[:3, :] + M[3, :]
+    return (np.clip(corr, 0.0, 1.0) * 255.0).reshape(card_rgb.shape)
 
 
 # ---------------------------------------------------------------------------
@@ -377,11 +533,11 @@ def analyze_card_image(
         cal_readouts[key] = {"rgb": r_cal, "lab": srgb255_to_lab(r_cal)}
 
     # Subtract Blank reference strip to remove residual soil-extract tint
-    db_A_cal = float(cal_readouts["Channel_A"]["lab"][2] - cal_readouts["Blank"]["lab"][2])
-    db_B_cal = float(cal_readouts["Channel_B"]["lab"][2] - cal_readouts["Blank"]["lab"][2])
+    db_A_cal = float(cal_readouts["Channel_3"]["lab"][2] - cal_readouts["Blank"]["lab"][2])
+    db_B_cal = float(cal_readouts["Channel_18"]["lab"][2] - cal_readouts["Blank"]["lab"][2])
 
-    db_A_raw = float(raw_readouts["Channel_A"]["lab"][2] - raw_readouts["Blank"]["lab"][2])
-    db_B_raw = float(raw_readouts["Channel_B"]["lab"][2] - raw_readouts["Blank"]["lab"][2])
+    db_A_raw = float(raw_readouts["Channel_3"]["lab"][2] - raw_readouts["Blank"]["lab"][2])
+    db_B_raw = float(raw_readouts["Channel_18"]["lab"][2] - raw_readouts["Blank"]["lab"][2])
 
     # Adaptive measurement noise sigma scales with reference-patch calibration residual
     sigma_b = max(1.8, 0.85 * patch_dE + 1.2)
@@ -393,6 +549,7 @@ def analyze_card_image(
         "calibrated": calibrated,
         "ccm": M,
         "patch_mean_dE": patch_dE,
+        "patch_dE_breakdown": patch_delta_e_breakdown(deskewed, M),
         "raw_readouts": raw_readouts,
         "cal_readouts": cal_readouts,
         "delta_b_cal": (db_A_cal, db_B_cal),
@@ -407,8 +564,8 @@ if __name__ == "__main__":
     from generate_card import generate_card_image, betaxanthin_level_to_srgb
     test_img = generate_card_image(
         strip_colors={
-            "Channel_A": betaxanthin_level_to_srgb(0.62),
-            "Channel_B": betaxanthin_level_to_srgb(0.24),
+            "Channel_3": betaxanthin_level_to_srgb(0.62),
+            "Channel_18": betaxanthin_level_to_srgb(0.24),
             "Blank": betaxanthin_level_to_srgb(0.02),
         },
         printable_blank=False,

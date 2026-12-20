@@ -35,6 +35,7 @@ from nemaklear_cv import (
     detect_fiducials,
     deskew_card,
     fit_color_correction_matrix,
+    patch_delta_e_breakdown,
     apply_ccm_to_image,
     _sample_roi_trimmed_mean,
 )
@@ -345,6 +346,7 @@ def analyze_photo_for_nku26(
         "deskewed": deskewed,
         "calibrated": calibrated,
         "patch_mean_dE": patch_dE,
+        "patch_dE_breakdown": patch_delta_e_breakdown(deskewed, M),
         "sigma_b_lab": sigma_b,
         "delta_b_cal": (db3_cal, db18_cal),
         "delta_b_raw": (db3_raw, db18_raw),
